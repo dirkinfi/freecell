@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FreeCell</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FreeCell">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#173f31">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --red:#c3132a; --black:#151a24; --cardbg:#fffdf6; --gold:#f3e3b3;
+  --cw:120px; --ch:168px; --fs:30px; --fc:66px; --rad:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:#1c5642;
+  background:radial-gradient(ellipse at 50% 30%,#2b7a5e 0%,#1d5a45 55%,#123b2e 100%) fixed;
+  font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:#fff;overflow-x:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+#top{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);background:rgba(0,0,0,.30);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 14px}
+header .title{font-size:24px;font-weight:700;margin-right:10px;letter-spacing:.5px}
+button{
+  font:inherit;font-size:18px;font-weight:600;padding:9px 15px;border-radius:10px;
+  border:2px solid rgba(0,0,0,.2);background:#fdfbf4;color:#163229;cursor:pointer;line-height:1.1;
+}
+button:hover{background:#fff1bd}
+button:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default;background:#fdfbf4}
+button.primary{background:#ffd54a;border-color:#b8901a}
+button.primary:hover{background:#ffe27d}
+header .info{margin-left:auto;font-size:19px;display:flex;gap:20px;align-items:center;white-space:nowrap}
+header .info b{font-size:21px}
+@media (max-width:1250px){header{gap:6px;padding:7px 10px}header .title{font-size:20px;margin-right:4px}button{font-size:16px;padding:8px 11px}header .info{font-size:16px;gap:12px}header .info b{font-size:18px}}
+#status{min-height:36px;padding:6px 16px;font-size:19px;text-align:center;transition:background .2s}
+#status.warn{background:#ffe27d;color:#3a2a00;font-weight:600}
+#board{position:relative;margin:0 auto;touch-action:manipulation}
+.slot{
+  position:absolute;width:var(--cw);height:var(--ch);border-radius:var(--rad);
+  border:3px dashed rgba(255,255,255,.38);background:rgba(0,0,0,.13);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  color:rgba(255,255,255,.45);font-weight:600;pointer-events:none;
+}
+.slot .big{font-size:var(--fc);line-height:1;font-family:"Segoe UI Symbol","DejaVu Sans",Arial,sans-serif}
+.slot .lbl{font-size:calc(var(--fs)*.6);margin-top:6px}
+.slot.found{border-style:solid;border-color:rgba(255,230,150,.45)}
+.slot.hint{border-color:#ffd54a;border-style:solid;background:rgba(255,213,74,.25);animation:pulse 1s ease-in-out infinite}
+.card{
+  position:absolute;width:var(--cw);height:var(--ch);border-radius:var(--rad);
+  background:var(--cardbg);border:1px solid #9a9480;
+  box-shadow:0 2px 4px rgba(0,0,0,.35);cursor:pointer;touch-action:none;
+  transition:left .22s ease,top .22s ease,box-shadow .15s;
+}
+.card.red{color:var(--red)} .card.blk{color:var(--black)}
+.card.dragging{transition:none;box-shadow:0 10px 22px rgba(0,0,0,.45);cursor:grabbing}
+.card.sel{box-shadow:0 0 0 5px #ffd54a,0 4px 10px rgba(0,0,0,.4)}
+.card.sel::after,.card.hint::after{content:"";position:absolute;inset:0;border-radius:var(--rad);background:rgba(255,213,74,.22)}
+.card.hint{box-shadow:0 0 0 5px #4fd3ff,0 4px 10px rgba(0,0,0,.4);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{filter:brightness(1.12)}}
+.card .idx{
+  position:absolute;font-weight:800;font-size:var(--fs);line-height:1;white-space:nowrap;
+  display:flex;align-items:baseline;letter-spacing:-1px;
+}
+.card .idx .s{font-family:"Segoe UI Symbol","DejaVu Sans",Arial,sans-serif;margin-left:2px;font-size:.95em}
+.card .tl{left:7%;top:5%}
+.card .br{right:7%;bottom:5%;transform:rotate(180deg)}
+.card .mid{
+  position:absolute;left:12%;right:12%;top:28%;bottom:20%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:var(--fc);font-family:"Segoe UI Symbol","DejaVu Sans",Arial,sans-serif;line-height:1;
+}
+.card .mid.face{
+  top:30%;bottom:24%;left:20%;right:20%;
+  background:var(--gold);border-radius:calc(var(--rad)*.7);border:2px solid currentColor;
+  flex-direction:column;font-family:Georgia,"Times New Roman",serif;font-weight:700;
+}
+.card .mid.face .fl{font-size:calc(var(--fc)*.62);line-height:1}
+.card .mid.face .fs{font-size:calc(var(--fc)*.36);font-family:"Segoe UI Symbol","DejaVu Sans",Arial,sans-serif;line-height:1}
+.card .mid.ace{font-size:calc(var(--fc)*1.25)}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:5000;padding:16px}
+#overlay.show{display:flex}
+.modal{background:#fffdf6;color:#1b2a24;border-radius:16px;max-width:640px;width:100%;padding:26px 28px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:20px;line-height:1.45;max-height:90vh;overflow:auto}
+.modal h2{margin:0 0 12px;font-size:28px}
+.modal ul{padding-left:22px;margin:8px 0}
+.modal li{margin:6px 0}
+.modal .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;margin-top:20px}
+.modal input{font-size:24px;padding:8px 12px;width:200px;border:2px solid #8a8; border-radius:8px}
+.modal label.chk{display:flex;gap:10px;align-items:center;margin-top:14px;cursor:pointer}
+.modal label.chk input{width:24px;height:24px}
+</style>
+</head>
+<body>
+<div id="top">
+  <header>
+    <span class="title">FreeCell</span>
+    <button id="bNew" class="primary" title="Nieuw spel (F2)">Nieuw spel</button>
+    <button id="bUndo" title="Laatste zet terugdraaien (Ctrl+Z)">&#8630; Zet terug</button>
+    <button id="bRestart" title="Dit spel opnieuw beginnen">Opnieuw beginnen</button>
+    <button id="bNum" title="Een spel kiezen met een nummer">Spelnummer</button>
+    <button id="bHint" title="Laat een mogelijke zet zien (T)">Tip</button>
+    <button id="bHelp">Uitleg</button>
+    <button id="bFull" title="Volledig scherm aan of uit">Volledig scherm</button>
+    <span class="info"><span>Spel <b id="iGame">1</b></span><span>Zetten: <b id="iMoves">0</b></span></span>
+  </header>
+  <div id="status"></div>
+</div>
+<div id="board"></div>
+<div id="overlay"><div class="modal" id="modal"></div></div>
+
+<script>
+(function(){
+'use strict';
+var SUITS=['♠','♥','♦','♣']; // schoppen, harten, ruiten, klaveren
+var VS='︎';
+var SUIT_NAMES=['schoppen','harten','ruiten','klaveren'];
+var RANKS=['','A','2','3','4','5','6','7','8','9','10','B','V','H'];
+var RANK_NAMES=['','aas','2','3','4','5','6','7','8','9','10','boer','vrouw','heer'];
+function suit(c){return Math.floor(c/13);}
+function rank(c){return c%13+1;}
+function red(c){var s=suit(c);return s===1||s===2;}
+function name(c){return SUIT_NAMES[suit(c)]+' '+RANK_NAMES[rank(c)];}
+
+var board=document.getElementById('board');
+var S=null, game=1, moves=0, undoStack=[], counted=false, won=false, autoOn=true;
+var sel=null, busy=false, hint=null, hintTimer=null, statusTimer=null, lastTap=null, press=null;
+var L=null, cardEls=[], slotEls={}, movingIds={}, movingTimer=null, modalOpen=false;
+
+/* ---------- Delen (genummerde spellen, klassieke nummering) ---------- */
+function deal(n){
+  var seed=n;
+  function rnd(){seed=(seed*214013+2531011)%2147483648;return Math.floor(seed/65536);}
+  var deck=[],i;for(i=0;i<52;i++)deck.push(i);
+  var cols=[[],[],[],[],[],[],[],[]];
+  var map=[3,2,1,0]; // klaveren, ruiten, harten, schoppen -> eigen volgorde
+  for(i=0;i<52;i++){
+    var left=52-i,j=rnd()%left,c=deck[j];deck[j]=deck[left-1];
+    var r=Math.floor(c/4)+1,s=map[c%4];
+    cols[i%8].push(s*13+r-1);
+  }
+  return {cols:cols,free:[-1,-1,-1,-1],found:[0,0,0,0]};
+}
+
+/* ---------- Regels ---------- */
+function validSeqFrom(col,idx){
+  for(var k=idx;k<col.length-1;k++){var a=col[k],b=col[k+1];if(rank(a)!==rank(b)+1||red(a)===red(b))return false;}
+  return true;
+}
+function longestTail(col){
+  var k=col.length-1;
+  while(k>0&&rank(col[k-1])===rank(col[k])+1&&red(col[k-1])!==red(col[k]))k--;
+  return k;
+}
+function emptyFree(){return S.free.filter(function(x){return x<0;}).length;}
+function emptyCols(){return S.cols.filter(function(c){return !c.length;}).length;}
+function maxMovable(toEmpty){return (emptyFree()+1)*Math.pow(2,Math.max(0,emptyCols()-(toEmpty?1:0)));}
+function fits(c,col){if(!col.length)return true;var t=col[col.length-1];return rank(t)===rank(c)+1&&red(t)!==red(c);}
+function cardsAt(loc){
+  if(loc.t==='col')return S.cols[loc.i].slice(loc.idx);
+  if(loc.t==='free')return S.free[loc.i]>=0?[S.free[loc.i]]:[];
+  return [];
+}
+function kaarten(n){return n===1?'1 kaart':n+' kaarten';}
+// geeft null als de zet mag, anders een uitleg
+function checkMove(src,dst){
+  var cards=cardsAt(src);if(!cards.length)return 'leeg';
+  if(src.t==='col'&&!validSeqFrom(S.cols[src.i],src.idx))return 'Deze kaarten liggen niet op volgorde en kunnen niet samen verplaatst worden.';
+  var c=cards[0];
+  if(dst.t==='found'){
+    if(cards.length>1)return 'Er kan maar één kaart tegelijk naar de stapels rechtsboven.';
+    if(S.found[suit(c)]!==rank(c)-1)return 'De '+name(c)+' kan nog niet naar de stapel: eerst moet '+SUIT_NAMES[suit(c)]+' '+RANK_NAMES[S.found[suit(c)]+1]+' erop.';
+    return null;
+  }
+  if(dst.t==='free'){
+    if(src.t==='free')return 'same';
+    if(cards.length>1)return 'In een vrij vak past maar één kaart.';
+    if(S.free[dst.i]>=0)return 'Dit vrije vak is al bezet.';
+    return null;
+  }
+  if(dst.t==='col'){
+    if(src.t==='col'&&src.i===dst.i)return 'same';
+    var col=S.cols[dst.i];
+    if(!fits(c,col)){
+      var t=col[col.length-1];
+      return 'De '+name(c)+' past niet op de '+name(t)+'. Een kaart moet op een kaart van de andere kleur die één hoger is.';
+    }
+    var max=maxMovable(col.length===0);
+    if(cards.length>max)return 'Je kunt nu maximaal '+kaarten(max)+' tegelijk verplaatsen'+(col.length===0?' naar een lege rij':'')+'. Maak eerst vrije vakken of lege rijen vrij.';
+    return null;
+  }
+  return 'leeg';
+}
+function applyMove(src,dst){
+  var cards=cardsAt(src);
+  if(src.t==='col')S.cols[src.i].length=src.idx;else S.free[src.i]=-1;
+  if(dst.t==='col')Array.prototype.push.apply(S.cols[dst.i],cards);
+  else if(dst.t==='free')S.free[dst.i]=cards[0];
+  else S.found[suit(cards[0])]=rank(cards[0]);
+  cards.forEach(function(c){movingIds[c]=1;});
+  clearTimeout(movingTimer);movingTimer=setTimeout(function(){movingIds={};render();},300);
+}
+function fixFreeTarget(dst){
+  if(dst&&dst.t==='free'&&S.free[dst.i]>=0){var e=S.free.indexOf(-1);if(e>=0)return {t:'free',i:e};}
+  return dst;
+}
+
+/* ---------- Zetten uitvoeren ---------- */
+function pushUndo(){undoStack.push(JSON.stringify({S:S,moves:moves}));if(undoStack.length>500)undoStack.shift();}
+function userMove(src,dst){
+  dst=fixFreeTarget(dst);
+  var err=checkMove(src,dst);
+  if(err){if(err!=='same'&&err!=='leeg')say(err,true);return false;}
+  pushUndo();applyMove(src,dst);moves++;
+  if(!counted){counted=true;stat('played');}
+  sel=null;lastTap=null;clearHint();say('');render();save();
+  afterMove();return true;
+}
+function afterMove(){if(autoOn)runAuto();else checkEnd();}
+function isSafe(c){
+  var r=rank(c);if(r<=2)return true;
+  var opp=red(c)?[0,3]:[1,2];
+  return S.found[opp[0]]>=r-1&&S.found[opp[1]]>=r-1;
+}
+function sortedEndgame(){
+  return S.cols.every(function(col){for(var k=0;k<col.length-1;k++)if(rank(col[k])<rank(col[k+1]))return false;return true;});
+}
+function findAuto(){
+  var cand=[];
+  S.free.forEach(function(c,i){if(c>=0)cand.push({loc:{t:'free',i:i},c:c});});
+  S.cols.forEach(function(col,i){if(col.length)cand.push({loc:{t:'col',i:i,idx:col.length-1},c:col[col.length-1]});});
+  for(var k=0;k<cand.length;k++){var c=cand[k].c;if(rank(c)===1)return cand[k].loc;}
+  return null;
+}
+function runAuto(){
+  var loc=findAuto();
+  if(!loc){busy=false;render();checkEnd();save();return;}
+  busy=true;applyMove(loc,{t:'found'});render();
+  setTimeout(runAuto,150);
+}
+function checkEnd(){
+  if(S.found.every(function(f){return f===13;})){
+    if(!won){won=true;stat('won');save();setTimeout(showWin,350);}
+    return;
+  }
+  scheduleCheck();
+}
+function allMoves(){
+  var res=[],srcs=[];
+  S.cols.forEach(function(col,i){if(!col.length)return;for(var idx=longestTail(col);idx<col.length;idx++)srcs.push({t:'col',i:i,idx:idx});});
+  S.free.forEach(function(c,i){if(c>=0)srcs.push({t:'free',i:i});});
+  var ff=S.free.indexOf(-1);
+  srcs.forEach(function(src){
+    var dsts=[{t:'found'}];if(ff>=0)dsts.push({t:'free',i:ff});
+    for(var j=0;j<8;j++)dsts.push({t:'col',i:j});
+    dsts.forEach(function(dst){if(!checkMove(src,dst))res.push({src:src,dst:dst});});
+  });
+  return res;
+}
+function undo(){
+  if(busy||!undoStack.length)return;
+  var u=JSON.parse(undoStack.pop());S=u.S;moves=u.moves;won=false;
+  sel=null;lastTap=null;clearHint();say('Zet teruggedraaid.');render();save();scheduleCheck();
+}
+
+/* ---------- Tikken / klikken ---------- */
+function locOfCard(id){
+  for(var i=0;i<8;i++){var k=S.cols[i].indexOf(id);if(k>=0)return {t:'col',i:i,idx:k};}
+  var f=S.free.indexOf(id);if(f>=0)return {t:'free',i:f};
+  return {t:'found',s:suit(id)};
+}
+function locFromPoint(bx,by){
+  var i=Math.floor((bx-L.gap/2)/(L.cw+L.gap));
+  if(i<0||i>7)return null;
+  if(by<L.top+L.ch+(L.colTop-L.top-L.ch)/2)return i<4?{t:'free',i:i}:{t:'found'};
+  return {t:'col',i:i,idx:S.cols[i].length};
+}
+function targetOf(loc){
+  if(!loc)return null;
+  if(loc.t==='col')return {t:'col',i:loc.i};
+  if(loc.t==='free')return {t:'free',i:loc.i};
+  return {t:'found'};
+}
+function smartMove(src,dst){
+  // probeert de geselecteerde kaarten (of een deel ervan) naar dst te zetten
+  if(src.t==='col'&&(dst.t==='free'||dst.t==='found')){
+    var top={t:'col',i:src.i,idx:S.cols[src.i].length-1};
+    if(!checkMove(top,fixFreeTarget(dst)))return userMove(top,dst);
+    say(checkMove(top,fixFreeTarget(dst)),true);return false;
+  }
+  if(src.t==='col'&&dst.t==='col'){
+    var len=S.cols[src.i].length;
+    for(var idx=src.idx;idx<len;idx++){var s={t:'col',i:src.i,idx:idx};if(!checkMove(s,dst))return userMove(s,dst);}
+    var e=checkMove(src,dst);if(e!=='same')say(e,true);return false;
+  }
+  var e2=checkMove(src,fixFreeTarget(dst));
+  if(!e2)return userMove(src,dst);
+  if(e2!=='same')say(e2,true);return false;
+}
+function doubleAction(loc){
+  if(loc.t==='found')return;
+  var src=loc;
+  if(loc.t==='col'){var col=S.cols[loc.i];if(!validSeqFrom(col,loc.idx))src={t:'col',i:loc.i,idx:col.length-1};}
+  var n=cardsAt(src).length,j,tries=[];
+  if(n===1){
+    tries.push({t:'found'});
+    if(src.t==='col'){var ff=S.free.indexOf(-1);if(ff>=0)tries.push({t:'free',i:ff});}
+  }
+  for(j=0;j<8;j++)if(S.cols[j].length)tries.push({t:'col',i:j});
+  for(j=0;j<8;j++)if(!S.cols[j].length&&!(src.t==='col'&&src.idx===0))tries.push({t:'col',i:j});
+  for(var k=0;k<tries.length;k++)if(!checkMove(src,tries[k]))return userMove(src,tries[k]);
+  say('Deze kaart kan nu nergens heen.',true);sel=null;render();
+}
+function selectAt(loc){
+  if(loc.t==='col'){
+    var col=S.cols[loc.i];if(!col.length){sel=null;render();return;}
+    var idx=Math.min(loc.idx,col.length-1);
+    if(!validSeqFrom(col,idx))idx=longestTail(col);
+    sel={t:'col',i:loc.i,idx:idx};
+  }else if(loc.t==='free'){sel=S.free[loc.i]>=0?{t:'free',i:loc.i}:null;}
+  else sel=null;
+  clearHint();render();
+}
+function clickMove(loc){
+  // één klik: eerst naar de stapel, dan op een passende rij, dan naar een vrij vak
+  if(loc.t==='found')return false;
+  if(loc.t==='col'&&!validSeqFrom(S.cols[loc.i],loc.idx))return false;
+  var n=cardsAt(loc).length,tries=[],j;
+  if(n===1)tries.push({t:'found'});
+  for(j=0;j<8;j++)if(S.cols[j].length)tries.push({t:'col',i:j});
+  if(n===1&&loc.t==='col'){var ff=S.free.indexOf(-1);if(ff>=0)tries.push({t:'free',i:ff});}
+  for(var k=0;k<tries.length;k++)if(!checkMove(loc,tries[k]))return userMove(loc,tries[k]);
+  return false;
+}
+function onTap(loc,cardId){
+  if(!loc)return;
+  if(sel){
+    var sameCol=sel.t==='col'&&loc.t==='col'&&sel.i===loc.i;
+    var sameFree=sel.t==='free'&&loc.t==='free'&&sel.i===loc.i;
+    if(sameFree||(sameCol&&(cardId==null||loc.idx===sel.idx))){sel=null;render();return;}
+    if(sameCol){selectAt(loc);return;}
+    var s=sel;sel=null;
+    if(!smartMove(s,targetOf(loc)))render();
+    return;
+  }
+  if(cardId!=null){
+    if(clickMove(loc))return;
+    selectAt(loc);
+    say('Deze kaart kan nergens vanzelf heen. Klik nu op de plek waar hij heen moet, bijvoorbeeld een lege rij.');
+  }
+}
+
+/* ---------- Muis en touch (slepen) ---------- */
+function bxy(e){var r=board.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+board.addEventListener('pointerdown',function(e){
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(busy||modalOpen)return;
+  var el=e.target.closest('.card');
+  press={x:e.clientX,y:e.clientY,id:el?+el.dataset.id:null,started:false,pid:e.pointerId};
+  if(el){e.preventDefault();try{board.setPointerCapture(e.pointerId);}catch(_){}}
+});
+board.addEventListener('pointermove',function(e){
+  if(!press||press.pid!==e.pointerId||press.id==null)return;
+  var dx=e.clientX-press.x,dy=e.clientY-press.y;
+  if(!press.started){
+    if(dx*dx+dy*dy<64)return;
+    var loc=locOfCard(press.id);
+    if(loc.t==='found'||(loc.t==='col'&&!validSeqFrom(S.cols[loc.i],loc.idx))){press.id=null;return;}
+    press.src=loc;press.cards=cardsAt(loc);press.base=press.cards.map(function(c){var el=cardEls[c];return {x:parseFloat(el.style.left),y:parseFloat(el.style.top)};});
+    press.started=true;sel=null;clearHint();render();
+    press.cards.forEach(function(c,k){var el=cardEls[c];el.classList.add('dragging');el.style.zIndex=3000+k;});
+  }
+  press.cards.forEach(function(c,k){var el=cardEls[c];el.style.left=(press.base[k].x+dx)+'px';el.style.top=(press.base[k].y+dy)+'px';});
+});
+function endPress(e,cancel){
+  if(!press||press.pid!==e.pointerId)return;
+  var p=press;press=null;
+  if(p.started){
+    p.cards.forEach(function(c){cardEls[c].classList.remove('dragging');});
+    if(!cancel){
+      var el=cardEls[p.cards[0]];
+      var cx=parseFloat(el.style.left)+L.cw/2,cy=parseFloat(el.style.top)+L.ch/2;
+      var dst=targetOf(locFromPoint(cx,cy));
+      if(dst){
+        dst=fixFreeTarget(dst);
+        var err=checkMove(p.src,dst);
+        if(!err){userMove(p.src,dst);return;}
+        // te veel kaarten voor een lege rij: verplaats dan zoveel als mag (onderste kaarten)
+        if(dst.t==='col'&&p.src.t==='col'&&!S.cols[dst.i].length){
+          var mx=maxMovable(true),len=S.cols[p.src.i].length;
+          if(len-p.src.idx>mx){var part={t:'col',i:p.src.i,idx:len-mx};
+            if(!checkMove(part,dst)){userMove(part,dst);say('Er pasten maar '+kaarten(mx)+' tegelijk in de lege rij. Voor meer kaarten heb je meer vrije vakken nodig.',true);return;}}
+        }
+        if(err!=='same'&&err!=='leeg')say(err,true);
+      }
+    }
+    render();return;
+  }
+  if(cancel)return;
+  if(p.id!=null)onTap(locOfCard(p.id),p.id);
+  else{var q=bxy(e);var loc=locFromPoint(q.x,q.y);if(sel&&loc)onTap(loc,null);else if(sel){sel=null;render();}}
+}
+board.addEventListener('pointerup',function(e){endPress(e,false);});
+board.addEventListener('pointercancel',function(e){endPress(e,true);});
+board.addEventListener('contextmenu',function(e){e.preventDefault();});
+
+/* ---------- Tekenen ---------- */
+function makeCard(c){
+  var el=document.createElement('div'),r=rank(c),s=SUITS[suit(c)]+VS;
+  el.className='card '+(red(c)?'red':'blk');el.dataset.id=c;
+  var idx='<span>'+RANKS[r]+'</span><span class="s">'+s+'</span>';
+  var mid;
+  if(r>10)mid='<div class="mid face"><span class="fl">'+RANKS[r]+'</span><span class="fs">'+s+'</span></div>';
+  else if(r===1)mid='<div class="mid ace">'+s+'</div>';
+  else mid='<div class="mid">'+s+'</div>';
+  el.innerHTML='<div class="idx tl">'+idx+'</div>'+mid+'<div class="idx br">'+idx+'</div>';
+  el.title=name(c).charAt(0).toUpperCase()+name(c).slice(1);
+  board.appendChild(el);return el;
+}
+function makeSlots(){
+  var i,el;
+  for(i=0;i<4;i++){el=document.createElement('div');el.className='slot free';el.innerHTML='<span class="lbl">vrij vak</span>';board.appendChild(el);slotEls['f'+i]=el;}
+  for(i=0;i<4;i++){el=document.createElement('div');el.className='slot found';el.innerHTML='<span class="big">'+SUITS[i]+VS+'</span>';board.appendChild(el);slotEls['s'+i]=el;}
+  for(i=0;i<8;i++){el=document.createElement('div');el.className='slot col';board.appendChild(el);slotEls['c'+i]=el;}
+  for(i=0;i<52;i++)cardEls[i]=makeCard(i);
+}
+function layout(){
+  var hdr=document.getElementById('top').offsetHeight;
+  var W=document.documentElement.clientWidth,H=window.innerHeight-hdr;
+  var gap=Math.max(6,Math.min(22,W*0.013));
+  var cw=Math.min((W-9*gap)/8,(H-3*gap)/3.75/1.4,170);cw=Math.max(cw,44);
+  var ch=cw*1.4;
+  L={gap:gap,cw:cw,ch:ch,top:gap*0.7,colTop:gap*0.7+ch+gap*1.3,W:9*gap+8*cw,H:Math.max(H,ch*3.5)};
+  board.style.width=L.W+'px';
+  var st=document.documentElement.style;
+  st.setProperty('--cw',cw+'px');st.setProperty('--ch',ch+'px');
+  st.setProperty('--fs',(cw*0.25)+'px');st.setProperty('--fc',(cw*0.55)+'px');st.setProperty('--rad',(cw*0.08)+'px');
+  for(var i=0;i<8;i++){
+    var a=slotEls[i<4?'f'+i:'s'+(i-4)];a.style.left=xOf(i)+'px';a.style.top=L.top+'px';
+    var b=slotEls['c'+i];b.style.left=xOf(i)+'px';b.style.top=L.colTop+'px';
+  }
+}
+function xOf(i){return L.gap+i*(L.cw+L.gap);}
+function isSel(c){
+  if(!sel)return false;
+  if(sel.t==='free')return S.free[sel.i]===c;
+  var k=S.cols[sel.i].indexOf(c);return k>=sel.idx;
+}
+function render(){
+  var pos={},maxB=L.colTop+L.ch;
+  S.cols.forEach(function(col,i){
+    var n=col.length,avail=L.H-L.colTop-L.gap,off=L.ch*0.27;
+    if(n>1){off=Math.min(off,(avail-L.ch)/(n-1));off=Math.max(off,L.ch*0.2);}
+    col.forEach(function(c,k){pos[c]={x:xOf(i),y:L.colTop+k*off,z:10+k};});
+    if(n)maxB=Math.max(maxB,L.colTop+(n-1)*off+L.ch);
+  });
+  S.free.forEach(function(c,i){if(c>=0)pos[c]={x:xOf(i),y:L.top,z:10};});
+  for(var s=0;s<4;s++)for(var r=1;r<=S.found[s];r++)pos[s*13+r-1]={x:xOf(4+s),y:L.top,z:10+r};
+  board.style.height=Math.max(L.H-4,maxB+L.gap)+'px';
+  var hintCards={};if(hint)cardsAt(hint.src).forEach(function(c){hintCards[c]=1;});
+  if(hint&&hint.dst.t==='col'){var hc=S.cols[hint.dst.i];if(hc.length)hintCards[hc[hc.length-1]]=1;}
+  for(var c=0;c<52;c++){
+    var el=cardEls[c],p=pos[c];if(!p)continue;
+    if(el.classList.contains('dragging'))continue;
+    el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.zIndex=(movingIds[c]?600:0)+p.z;
+    el.classList.toggle('sel',isSel(c));
+    el.classList.toggle('hint',!!hintCards[c]);
+  }
+  Object.keys(slotEls).forEach(function(k){slotEls[k].classList.remove('hint');});
+  if(hint){
+    var d=hint.dst;
+    if(d.t==='free')slotEls['f'+d.i].classList.add('hint');
+    else if(d.t==='found')slotEls['s'+suit(cardsAt(hint.src)[0])].classList.add('hint');
+    else if(!S.cols[d.i].length)slotEls['c'+d.i].classList.add('hint');
+  }
+  document.getElementById('iGame').textContent=game;
+  document.getElementById('iMoves').textContent=moves;
+  document.getElementById('bUndo').disabled=!undoStack.length;
+}
+
+function solverLib(){
+  function suit(c){return (c/13)|0;}
+  function rank(c){return c%13+1;}
+  function red(c){var s=(c/13)|0;return s===1||s===2;}
+  function key(st){
+    var a=[],i,k;
+    for(i=0;i<8;i++){var col=st.cols[i],s='';for(k=0;k<col.length;k++)s+=String.fromCharCode(65+col[k]);a.push(s);}
+    a.sort();
+    var f=[];for(i=0;i<4;i++)if(st.free[i]>=0)f.push(st.free[i]);
+    f.sort(function(x,y){return x-y;});
+    var fs='';for(i=0;i<f.length;i++)fs+=String.fromCharCode(65+f[i]);
+    return a.join('|')+'#'+fs;
+  }
+  function clone(st){return {cols:st.cols.map(function(c){return c.slice();}),free:st.free.slice(),found:st.found.slice()};}
+  function autoAces(st){
+    var moved=true,i,c;
+    while(moved){
+      moved=false;
+      for(i=0;i<4;i++){c=st.free[i];if(c>=0&&rank(c)===1){st.free[i]=-1;st.found[suit(c)]=1;moved=true;}}
+      for(i=0;i<8;i++){var col=st.cols[i];if(col.length){c=col[col.length-1];if(rank(c)===1){col.pop();st.found[suit(c)]=1;moved=true;}}}
+    }
+  }
+  function longestTail(col){
+    var k=col.length-1;
+    while(k>0&&rank(col[k-1])===rank(col[k])+1&&red(col[k-1])!==red(col[k]))k--;
+    return k;
+  }
+  function moves(st){
+    var res=[],i,j,c,col,n;
+    var ef=0,ff=-1,ec=0,fe=-1;
+    for(i=0;i<4;i++)if(st.free[i]<0){ef++;if(ff<0)ff=i;}
+    for(i=0;i<8;i++)if(!st.cols[i].length){ec++;if(fe<0)fe=i;}
+    // naar de stapels
+    for(i=0;i<4;i++){c=st.free[i];if(c>=0&&st.found[suit(c)]===rank(c)-1)res.push({src:{t:'free',i:i},dst:{t:'found'}});}
+    for(i=0;i<8;i++){col=st.cols[i];if(col.length){c=col[col.length-1];if(st.found[suit(c)]===rank(c)-1)res.push({src:{t:'col',i:i,idx:col.length-1},dst:{t:'found'}});}}
+    // rij -> rij
+    for(i=0;i<8;i++){
+      col=st.cols[i];n=col.length;if(!n)continue;
+      var lt=longestTail(col);
+      for(j=0;j<8;j++){
+        if(j===i)continue;var tg=st.cols[j];if(!tg.length)continue;
+        var top=tg[tg.length-1],need=rank(top)-1;
+        for(var idx=lt;idx<n;idx++){c=col[idx];if(rank(c)===need&&red(c)!==red(top)){if(n-idx<=(ef+1)*Math.pow(2,ec))res.push({src:{t:'col',i:i,idx:idx},dst:{t:'col',i:j}});break;}}
+      }
+    }
+    // vrij vak -> rij
+    for(i=0;i<4;i++){
+      c=st.free[i];if(c<0)continue;
+      for(j=0;j<8;j++){var t2=st.cols[j];if(t2.length){var tp=t2[t2.length-1];if(rank(tp)===rank(c)+1&&red(tp)!==red(c))res.push({src:{t:'free',i:i},dst:{t:'col',i:j}});}}
+    }
+    // rij -> vrij vak
+    if(ff>=0)for(i=0;i<8;i++){col=st.cols[i];if(col.length>0)res.push({src:{t:'col',i:i,idx:col.length-1},dst:{t:'free',i:ff}});}
+    // naar een lege rij
+    if(fe>=0){
+      for(i=0;i<4;i++)if(st.free[i]>=0)res.push({src:{t:'free',i:i},dst:{t:'col',i:fe}});
+      var mx=(ef+1)*Math.pow(2,ec-1);
+      for(i=0;i<8;i++){
+        col=st.cols[i];n=col.length;if(n<2)continue;
+        var lt2=longestTail(col);
+        for(var k=Math.max(lt2,n-mx,1);k<n;k++)res.push({src:{t:'col',i:i,idx:k},dst:{t:'col',i:fe}});
+      }
+    }
+    return res;
+  }
+  function apply(st,m,auto){
+    var ns=clone(st),cards;
+    if(m.src.t==='col'){cards=ns.cols[m.src.i].splice(m.src.idx);}else{cards=[ns.free[m.src.i]];ns.free[m.src.i]=-1;}
+    if(m.dst.t==='col'){var d=ns.cols[m.dst.i];for(var k=0;k<cards.length;k++)d.push(cards[k]);}
+    else if(m.dst.t==='free')ns.free[m.dst.i]=cards[0];
+    else ns.found[suit(cards[0])]=rank(cards[0]);
+    if(auto)autoAces(ns);
+    return ns;
+  }
+  function done(st){return st.found[0]+st.found[1]+st.found[2]+st.found[3]===52;}
+  function h(st){
+    var f=st.found,rem=52-(f[0]+f[1]+f[2]+f[3]),block=0,depth=0,occ=0,ec=0,i,k;
+    for(i=0;i<8;i++){
+      var col=st.cols[i],mn=99;if(!col.length){ec++;continue;}
+      for(k=0;k<col.length;k++){var c=col[k],r=rank(c);if(r>mn)block++;else mn=r;if(f[suit(c)]===r-1)depth+=col.length-1-k;}
+    }
+    for(i=0;i<4;i++)if(st.free[i]>=0)occ++;
+    return rem+1.5*block+0.5*depth+0.5*occ-0.5*ec;
+  }
+  // binaire heap
+  function Heap(){this.a=[];}
+  Heap.prototype.push=function(x){var a=this.a;a.push(x);var i=a.length-1;while(i>0){var p=(i-1)>>1;if(a[p].f<=x.f)break;a[i]=a[p];i=p;}a[i]=x;};
+  Heap.prototype.pop=function(){var a=this.a,top=a[0],x=a.pop();if(a.length){var i=0,n=a.length;for(;;){var l=2*i+1,r=l+1,m=i;var mf=x.f;if(l<n&&a[l].f<mf){m=l;mf=a[l].f;}if(r<n&&a[r].f<mf)m=r;if(m===i)break;a[i]=a[m];i=m;}a[i]=x;}return top;};
+  function solve(st,auto,maxNodes,maxMs){
+    var t0=Date.now(),start=clone(st);
+    if(done(start))return {status:'solved',moves:[],keys:[]};
+    var seen=new Set(),heap=new Heap(),count=0;
+    seen.add(key(start));heap.push({st:start,g:0,f:h(start),p:null,m:null});
+    while(heap.a.length){
+      var node=heap.pop();count++;
+      if(count>maxNodes||((count&255)===0&&Date.now()-t0>maxMs))return {status:'unknown',nodes:count};
+      var ms=moves(node.st);
+      for(var i=0;i<ms.length;i++){
+        var ns=apply(node.st,ms[i],auto),k=key(ns);
+        if(seen.has(k))continue;seen.add(k);
+        var nn={st:ns,g:node.g+1,f:0,p:node,m:ms[i]};
+        if(done(ns)){
+          var path=[],keys=[],x=nn;
+          while(x.p){path.push(x.m);keys.push(key(x.p.st));x=x.p;}
+          path.reverse();keys.reverse();
+          return {status:'solved',moves:path,keys:keys,nodes:count};
+        }
+        nn.f=h(ns)+0.5*nn.g;heap.push(nn);
+      }
+    }
+    return {status:'unsolvable',nodes:count};
+  }
+  return {solve:solve,key:key,moves:moves,apply:apply};
+}
+
+/* ---------- Oplosser (rekent op de achtergrond) ---------- */
+var LIB=solverLib();
+var solverSrc='var LIB=('+solverLib.toString()+')();'+
+ 'self.onmessage=function(e){var d=e.data,out;'+
+ 'if(d.type==="solve"){out=LIB.solve(d.st,d.auto,d.maxNodes,d.maxMs);}'+
+ 'else{out={index:-1};var t0=Date.now();for(var k=0;k<d.states.length;k++){if(Date.now()-t0>d.totalMs)break;'+
+ 'var r=LIB.solve(d.states[k],d.auto,d.maxNodes,d.maxMs);if(r.status==="solved"){out={index:k,res:r};break;}}}'+
+ 'out.id=d.id;self.postMessage(out);};';
+var worker=null,workerOk=true,jobSeq=0,jobCb=null,solCache=null,checkTimer=null,offeredKey=null,rollbackDismissed=false;
+function runSync(d){
+  var out,lim=Math.min(d.maxMs,1500);
+  if(d.type==='solve')return LIB.solve(d.st,d.auto,d.maxNodes,lim);
+  out={index:-1};var t0=Date.now();
+  for(var k=0;k<d.states.length;k++){if(Date.now()-t0>4000)break;var r=LIB.solve(d.states[k],d.auto,d.maxNodes,lim);if(r.status==='solved'){out={index:k,res:r};break;}}
+  return out;
+}
+function runJob(msg,cb){
+  if(worker&&jobCb){worker.terminate();worker=null;}
+  jobCb=null;msg.id=++jobSeq;
+  if(workerOk&&!worker){
+    try{
+      worker=new Worker(URL.createObjectURL(new Blob([solverSrc],{type:'text/javascript'})));
+      worker.onmessage=function(e){if(e.data.id!==jobSeq)return;var c=jobCb;jobCb=null;if(c)c(e.data);};
+      worker.onerror=function(){workerOk=false;worker=null;var c=jobCb;jobCb=null;if(c)c(runSync(msg));};
+    }catch(e){workerOk=false;worker=null;}
+  }
+  if(worker){jobCb=cb;worker.postMessage(msg);}
+  else{var id=msg.id;setTimeout(function(){if(id!==jobSeq)return;cb(runSync(msg));},30);}
+}
+function cachedStep(){
+  if(!solCache||!solCache.keys)return -1;
+  var k=solCache.keys.indexOf(LIB.key(S));
+  if(k>=0&&checkMove(solCache.moves[k].src,solCache.moves[k].dst))return -1;
+  return k;
+}
+function scheduleCheck(){clearTimeout(checkTimer);checkTimer=setTimeout(bgCheck,350);}
+function bgCheck(){
+  if(won)return;
+  if(busy||modalOpen){scheduleCheck();return;}
+  if(cachedStep()>=0)return;
+  var keyNow=LIB.key(S);
+  runJob({type:'solve',st:S,auto:autoOn,maxNodes:300000,maxMs:4000},function(r){
+    if(LIB.key(S)!==keyNow)return;
+    if(r.status==='solved'){solCache=r;return;}
+    if(r.status==='unsolvable')findRollback(false,true);
+  });
+}
+function zetten(n){return n===1?'1 zet':n+' zetten';}
+function findRollback(fromTip,proven){
+  var keyNow=LIB.key(S);
+  if(!fromTip&&offeredKey===keyNow)return;
+  var states=[];
+  for(var k=undoStack.length-1;k>=0&&states.length<80;k--){try{states.push(JSON.parse(undoStack[k]).S);}catch(e){}}
+  var newGame={label:'Nieuw spel',fn:function(){startGame(randomGame());}};
+  if(!states.length){
+    offeredKey=keyNow;
+    say(proven?'Dit spel is niet op te lossen. Begin een nieuw spel.':'Ik kan voor dit spel geen oplossing vinden. Begin eventueel een nieuw spel.',true,true,newGame);
+    return;
+  }
+  if(fromTip)say('Even zoeken naar een eerdere stand waarin het nog wel kan…',false,true);
+  runJob({type:'rollback',states:states,auto:autoOn,maxNodes:150000,maxMs:2500,totalMs:25000},function(r){
+    if(LIB.key(S)!==keyNow)return;
+    offeredKey=keyNow;
+    if(r.index<0){
+      say(proven?'Vanaf hier is het spel niet meer op te lossen, en ik vind geen eerdere stand die nog wel kan.':'Ik kan vanaf hier geen oplossing vinden.',true,true,newGame);
+      return;
+    }
+    var n=r.index+1,res=r.res,go=function(){undoN(n);solCache=res;};
+    var head=proven?'Vanaf deze stand is het spel niet meer op te lossen.':'Ik kan vanaf deze stand geen oplossing vinden.';
+    if(rollbackDismissed&&!fromTip){
+      say(head+' Met '+zetten(n)+' terug kan het weer.',true,true,{label:zetten(n)+' terugdraaien',fn:go});
+      return;
+    }
+    say('');
+    openModal('<h2>'+(proven?'Niet meer op te lossen':'Geen oplossing gevonden')+'</h2><p>'+head+'</p><p>Als je <b>'+zetten(n)+'</b> terugdraait, kom je bij een stand waarin het nog wel kan.</p>',
+      [{text:'Nee, zelf verder',fn:function(){rollbackDismissed=true;say(head,true,true,{label:zetten(n)+' terugdraaien',fn:go});}},
+       {text:'Ja, '+zetten(n)+' terug',primary:true,fn:go}]);
+  });
+}
+function undoN(n){
+  if(busy||!undoStack.length)return;
+  var u=null;while(n-->0&&undoStack.length)u=undoStack.pop();
+  u=JSON.parse(u);S=u.S;moves=u.moves;won=false;rollbackDismissed=false;
+  sel=null;lastTap=null;clearHint();
+  say('Teruggedraaid. Vanaf hier is het spel op te lossen. Klik op Tip als je hulp wilt.');
+  render();save();
+}
+
+/* ---------- Tip ---------- */
+function scoreMove(m){
+  var src=m.src,dst=m.dst,cards=cardsAt(src);
+  if(dst.t==='found')return 100;
+  if(dst.t==='col'){
+    var empty=!S.cols[dst.i].length;
+    if(src.t==='free')return empty?30:70;
+    if(empty)return src.idx===0?-1:20+cards.length;
+    if(src.idx>0){var u=S.cols[src.i][src.idx-1];if(rank(u)===rank(cards[0])+1&&red(u)!==red(cards[0]))return 2;}
+    return src.idx===0?65:50+Math.max(0,8-src.idx);
+  }
+  if(dst.t==='free')return (src.t==='col'&&S.cols[src.i].length===1)?-1:10;
+  return -1;
+}
+function clearHint(){if(hint){hint=null;clearTimeout(hintTimer);}}
+function showMove(m){
+  hint=m;render();
+  var c=cardsAt(m.src),d=m.dst,where;
+  if(d.t==='found')where='naar de stapel rechtsboven';
+  else if(d.t==='free')where='naar een vrij vak';
+  else if(S.cols[d.i].length)where='op de '+name(S.cols[d.i][S.cols[d.i].length-1]);
+  else where='naar de lege rij';
+  say('Tip: zet de '+name(c[0])+(c.length>1?' (met de kaarten eronder)':'')+' '+where+'.',false,true);
+  clearTimeout(hintTimer);
+}
+var tipKey=null;
+function offerNext(m){
+  var kNow=LIB.key(S);
+  if(tipKey===kNow){showMove(m);return;}
+  tipKey=kNow;
+  say('Goed nieuws: dit spel is nog op te lossen.',false,true,{label:'Toon volgende zet',fn:function(){
+    var k=cachedStep();showMove(k>=0?solCache.moves[k]:m);}});
+}
+function showHint(){
+  if(busy||won)return;
+  sel=null;clearHint();render();
+  var k=cachedStep();
+  if(k>=0){offerNext(solCache.moves[k]);return;}
+  say('Even nadenken…',false,true);
+  var keyNow=LIB.key(S);
+  runJob({type:'solve',st:S,auto:autoOn,maxNodes:600000,maxMs:8000},function(r){
+    if(LIB.key(S)!==keyNow)return;
+    if(r.status==='solved'&&r.moves.length&&!checkMove(r.moves[0].src,r.moves[0].dst)){solCache=r;offerNext(r.moves[0]);return;}
+    findRollback(true,r.status==='unsolvable');
+  });
+}
+
+/* ---------- Meldingen, opslaan, statistiek ---------- */
+function say(msg,warn,sticky,action){
+  var el=document.getElementById('status');el.textContent=msg||'';el.classList.toggle('warn',!!(msg&&warn));
+  if(msg&&action){var b=document.createElement('button');b.textContent=action.label;b.style.cssText='margin-left:14px;font-size:17px;padding:5px 12px';b.onclick=function(){say('');action.fn();};el.appendChild(b);}
+  clearTimeout(statusTimer);if(msg&&!sticky)statusTimer=setTimeout(function(){el.textContent='';el.classList.remove('warn');},6000);
+}
+function save(){
+  try{localStorage.setItem('freecell_spel',JSON.stringify({game:game,S:S,moves:moves,undo:undoStack.slice(-200),counted:counted,won:won,auto:autoOn}));}catch(e){}
+}
+function load(){
+  try{var d=JSON.parse(localStorage.getItem('freecell_spel'));if(d&&d.S&&d.S.cols){game=d.game;S=d.S;moves=d.moves||0;undoStack=d.undo||[];counted=!!d.counted;won=!!d.won;autoOn=d.auto!==false;return true;}}catch(e){}
+  return false;
+}
+function getStats(){try{return JSON.parse(localStorage.getItem('freecell_stats'))||{played:0,won:0};}catch(e){return {played:0,won:0};}}
+function stat(k){var s=getStats();s[k]=(s[k]||0)+1;try{localStorage.setItem('freecell_stats',JSON.stringify(s));}catch(e){}}
+
+/* ---------- Vensters ---------- */
+function openModal(html,buttons,onOpen){
+  var m=document.getElementById('modal');m.innerHTML=html+'<div class="btns"></div>';
+  var bb=m.querySelector('.btns');
+  buttons.forEach(function(b){var el=document.createElement('button');el.textContent=b.text;if(b.primary)el.className='primary';el.onclick=function(){if(b.keep!==true)closeModal();if(b.fn)b.fn();};bb.appendChild(el);});
+  document.getElementById('overlay').classList.add('show');modalOpen=true;
+  if(onOpen)onOpen(m);else{var p=bb.querySelector('.primary')||bb.firstChild;if(p)p.focus({preventScroll:true});}m.scrollTop=0;
+}
+function closeModal(){document.getElementById('overlay').classList.remove('show');modalOpen=false;}
+function confirmLeave(fn){
+  if(moves>0&&!won){
+    openModal('<h2>Nieuw spel?</h2><p>Je bent nog met dit spel bezig. Wil je stoppen en een ander spel beginnen?</p>',
+      [{text:'Nee, verder spelen'},{text:'Ja, nieuw spel',primary:true,fn:fn}]);
+  }else fn();
+}
+function startGame(n){
+  game=n;S=deal(n);moves=0;undoStack=[];counted=false;won=false;sel=null;clearHint();solCache=null;offeredKey=null;rollbackDismissed=false;
+  say('Spel '+n+'. Veel plezier!');render();save();
+  setTimeout(function(){if(!busy)runAuto();},450);
+}
+var UNSOLVABLE=[11982,146692,186216,455889,495505,512118,517776,781948];
+function randomGame(){var n;do{n=1+Math.floor(Math.random()*1000000);}while(UNSOLVABLE.indexOf(n)>=0);return n;}
+function newGame(){confirmLeave(function(){startGame(randomGame());});}
+function restart(){
+  if(busy||moves===0)return;
+  pushUndo();S=deal(game);moves=0;sel=null;clearHint();
+  say('Het spel begint opnieuw. Met "Zet terug" kun je dit ongedaan maken.');render();save();
+  setTimeout(function(){if(!busy)runAuto();},450);
+}
+function chooseNumber(){
+  openModal('<h2>Spel kiezen</h2><p>Elk spel heeft een nummer. Hetzelfde nummer geeft altijd dezelfde kaarten. Kies een nummer van 1 tot 1.000.000.</p><p><input id="numIn" type="number" min="1" max="1000000" value="'+game+'"></p><p id="numErr" style="color:#c3132a;font-weight:700;min-height:1.4em;margin:0"></p>',
+    [{text:'Annuleren'},{text:'Speel dit spel',primary:true,keep:true,fn:go}],
+    function(m){var i=m.querySelector('#numIn');i.focus();i.select();i.addEventListener('keydown',function(e){if(e.key==='Enter')go();});});
+  function go(){
+    var v=parseInt(document.getElementById('numIn').value,10);
+    var err=document.getElementById('numErr');
+    if(!(v>=1&&v<=1000000)){document.getElementById('numIn').style.borderColor='#c3132a';err.textContent='Kies een nummer van 1 tot 1.000.000.';return;}
+    if(UNSOLVABLE.indexOf(v)>=0){document.getElementById('numIn').style.borderColor='#c3132a';err.textContent='Spel '+v+' is niet op te lossen. Kies een ander nummer.';return;}
+    closeModal();confirmLeave(function(){startGame(v);});
+  }
+}
+function showHelp(){
+  var st=getStats();
+  openModal('<h2>Hoe speel je FreeCell?</h2>'+
+    '<p><b>Doel:</b> leg alle kaarten op de vier stapels rechtsboven, per soort van aas tot heer (A, 2, 3 … 10, B, V, H).</p>'+
+    '<ul><li>In de rijen leg je een kaart op een kaart van de <b>andere kleur</b> die <b>één hoger</b> is. Bijvoorbeeld een rode 6 op een zwarte 7.</li>'+
+    '<li>De vier <b>vrije vakken</b> linksboven bewaren elk één kaart.</li>'+
+    '<li>In een <b>lege rij</b> mag elke kaart.</li>'+
+    '<li>Je kunt meerdere kaarten tegelijk verplaatsen als ze op volgorde liggen en er genoeg vrije vakken of lege rijen zijn.</li></ul>'+
+    '<p><b>Bediening:</b></p><ul>'+
+    '<li>Kaarten kun je altijd <b>slepen</b> met de muis.</li>'+
+    ''+
+    '<li><b>Eén klik</b> op een kaart is genoeg: hij gaat naar de stapel rechtsboven als dat kan, anders naar een rij waar hij op past, anders naar een vrij vak.</li><li>Kan een kaart nergens heen, dan wordt hij geel. Klik daarna op de plek waar hij heen moet (bijvoorbeeld een lege rij).</li>'+
+    '<li>Azen gaan vanzelf naar de stapels.</li>'+
+    '<li><b>Zet terug</b> draait de laatste zet terug (ook met Ctrl+Z). <b>Tip</b> vertelt eerst of het spel nog op te lossen is. Daarna kun je de volgende zet laten zien.</li><li>Kan het spel niet meer worden opgelost, dan krijg je de vraag of je wilt terugdraaien naar een stand waarin het nog wel kan.</li>'+
+    '<li>Je spel wordt onthouden, ook als je de browser sluit.</li></ul>'+
+    '<label class="chk"><input type="checkbox" id="autoChk" '+(autoOn?'checked':'')+'> Azen automatisch naar de stapels zetten</label>'+
+    '<p style="margin-top:16px;color:#555">Gespeeld: '+(st.played||0)+' &nbsp;·&nbsp; Gewonnen: '+(st.won||0)+'</p>',
+    [{text:'Sluiten',primary:true,fn:function(){}}],
+    function(m){var b=m.querySelector(".primary");b.focus({preventScroll:true});m.querySelector('#autoChk').addEventListener('change',function(e){autoOn=e.target.checked;solCache=null;save();if(autoOn&&!busy)runAuto();});});
+}
+function showWin(){
+  var st=getStats();
+  confetti();
+  openModal('<h2 style="font-size:40px;color:#c3132a;text-align:center;margin-bottom:16px">Gefeliciteerd, Joep!!!</h2><p style="font-size:24px">Je hebt spel '+game+' gewonnen in '+moves+' zetten.</p><p>Totaal gewonnen: '+(st.won||0)+' van de '+(st.played||0)+' spellen.</p>',
+    [{text:'Sluiten'},{text:'Nieuw spel',primary:true,fn:function(){startGame(randomGame());}}]);
+}
+function confetti(){
+  var cv=document.createElement('canvas');
+  cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6000';
+  document.body.appendChild(cv);
+  var ctx=cv.getContext('2d'),W,H,dpr=window.devicePixelRatio||1;
+  function size(){W=window.innerWidth;H=window.innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);}
+  size();
+  var cols=['#ffd54a','#e8323c','#3fa9f5','#43c46a','#ff8a00','#b05cff','#ff5fa2','#ffffff'];
+  var P=[],t0=performance.now(),DUR=9000;
+  function burst(x,y,n,up){
+    for(var i=0;i<n;i++){
+      var a=(up?-Math.PI/2:0)+(Math.random()-0.5)*(up?1.6:Math.PI*2),v=6+Math.random()*12;
+      P.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(up?4:2),w:8+Math.random()*10,h:5+Math.random()*7,
+        r:Math.random()*6.3,vr:(Math.random()-0.5)*0.35,c:cols[(Math.random()*cols.length)|0],sh:Math.random()<0.3});
+    }
+  }
+  burst(W*0.15,H,220,true);burst(W*0.85,H,220,true);burst(W*0.5,H*0.35,260,false);
+  var waves=[1200,2400,3600,4800],wi=0;
+  function frame(now){
+    var t=now-t0;
+    if(wi<waves.length&&t>waves[wi]){wi++;burst(W*(0.1+Math.random()*0.8),H*(0.15+Math.random()*0.3),200,false);for(var k=0;k<80;k++)P.push({x:Math.random()*W,y:-20,vx:(Math.random()-0.5)*2,vy:2+Math.random()*3,w:8+Math.random()*10,h:5+Math.random()*7,r:Math.random()*6.3,vr:(Math.random()-0.5)*0.35,c:cols[(Math.random()*cols.length)|0],sh:false});}
+    ctx.clearRect(0,0,W,H);
+    var fade=t>DUR-1500?Math.max(0,(DUR-t)/1500):1;ctx.globalAlpha=fade;
+    for(var i=P.length-1;i>=0;i--){
+      var p=P[i];p.vy+=0.25;p.vx*=0.985;p.vy*=0.985;p.x+=p.vx+Math.sin((t/300)+i)*0.6;p.y+=p.vy;p.r+=p.vr;
+      if(p.y>H+40){P.splice(i,1);continue;}
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.c;
+      if(p.sh){ctx.beginPath();ctx.arc(0,0,p.h*0.7,0,6.3);ctx.fill();}
+      else ctx.fillRect(-p.w/2,-p.h/2*Math.abs(Math.cos(p.r*2)),p.w,p.h*Math.abs(Math.cos(p.r*2))+1);
+      ctx.restore();
+    }
+    if(t<DUR)requestAnimationFrame(frame);else cv.remove();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Speeltijd-herinnering ---------- */
+var playSec=0,nextNag=600;
+setInterval(function(){
+  if(document.visibilityState!=='visible')return;
+  playSec++;
+  if(playSec>=nextNag&&!modalOpen){
+    var min=Math.round(nextNag/60);nextNag+=600;
+    openModal('<h2>Even pauze?</h2><p style="font-size:24px">Je zit al '+min+' minuten te spelen. Zou je je vrouw niet wat aandacht geven?</p>',
+      [{text:'Nog even doorspelen',primary:true}]);
+  }
+},1000);
+
+function toggleFull(){
+  try{if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen();}catch(e){}
+}
+
+/* ---------- Knoppen en toetsen ---------- */
+document.getElementById('bNew').onclick=newGame;
+document.getElementById('bUndo').onclick=undo;
+document.getElementById('bRestart').onclick=restart;
+document.getElementById('bNum').onclick=chooseNumber;
+document.getElementById('bHint').onclick=showHint;
+document.getElementById('bHelp').onclick=showHelp;
+document.getElementById('bFull').onclick=toggleFull;
+document.getElementById('overlay').addEventListener('pointerdown',function(e){if(e.target.id==='overlay'&&!won)closeModal();});
+document.addEventListener('keydown',function(e){
+  if(modalOpen){if(e.key==='Escape')closeModal();return;}
+  if((e.ctrlKey||e.metaKey)&&(e.key==='z'||e.key==='Z')){e.preventDefault();undo();}
+  else if(e.key==='Backspace'){e.preventDefault();undo();}
+  else if(e.key==='F2'){e.preventDefault();newGame();}
+  else if(e.key==='t'||e.key==='T')showHint();
+  else if(e.key==='Escape'){sel=null;clearHint();render();}
+});
+var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){layout();render();},80);});
+document.addEventListener('fullscreenchange',function(){setTimeout(function(){layout();render();},100);});
+
+/* ---------- iPad / beginscherm ---------- */
+(function(){
+  var standalone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
+  var fsOk=document.fullscreenEnabled&&document.documentElement.requestFullscreen;
+  if(standalone||!fsOk)document.getElementById('bFull').style.display='none';
+  if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
+    window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
+  }
+})();
+
+/* ---------- Start ---------- */
+makeSlots();
+var resumed=load();
+layout();
+if(resumed){render();say(won?'Welkom terug!':'Welkom terug! Je kunt verder met spel '+game+'.');if(!won)checkEnd();}
+else startGame(randomGame());
+
+// voor testen
+window.__fc={get S(){return S;},deal:deal,userMove:userMove,undo:undo,startGame:startGame,allMoves:allMoves,get busy(){return busy;},get moves(){return moves;},get hint(){return hint;},get won(){return won;},nag:function(){playSec=nextNag-1;},get workerOk(){return workerOk&&!!worker;}};
+})();
+</script>
+</body>
+</html>
