@@ -712,11 +712,27 @@ function showMove(m){
   clearTimeout(hintTimer);
 }
 var tipKey=null;
+// welke kaart moet als volgende naar de stapels rechtsboven (volgens de oplossing)?
+function nextGoal(){
+  var k=cachedStep();
+  if(k<0)return 'Dit spel is nog op te lossen.';
+  var st=S;
+  for(var i=k;i<solCache.moves.length;i++){
+    var m=solCache.moves[i];
+    if(m.dst.t==='found'){
+      var c=m.src.t==='col'?st.cols[m.src.i][st.cols[m.src.i].length-1]:st.free[m.src.i];
+      var n=i-k;
+      return 'Werk naar de '+name(c)+': die moet als volgende naar de stapel rechtsboven'+(n===0?' (dat kan nu meteen).':' (nog '+zetten(n)+' nodig).');
+    }
+    st=LIB.apply(st,m,autoOn);
+  }
+  return 'Dit spel is nog op te lossen.';
+}
 function offerNext(m){
   var kNow=LIB.key(S);
   if(tipKey===kNow){showMove(m);return;}
   tipKey=kNow;
-  say('Goed nieuws: dit spel is nog op te lossen.',false,true,{label:'Toon volgende zet',fn:function(){
+  say(nextGoal(),false,true,{label:'Toon volgende zet',fn:function(){
     var k=cachedStep();showMove(k>=0?solCache.moves[k]:m);}});
 }
 function showHint(){
@@ -803,7 +819,7 @@ function showHelp(){
     ''+
     '<li><b>Eén klik</b> op een kaart is genoeg: hij gaat naar de stapel rechtsboven als dat kan, anders naar een rij waar hij op past, anders naar een vrij vak.</li><li>Kan een kaart nergens heen, dan wordt hij geel. Klik daarna op de plek waar hij heen moet (bijvoorbeeld een lege rij).</li>'+
     '<li>Azen gaan vanzelf naar de stapels.</li>'+
-    '<li><b>Zet terug</b> draait de laatste zet terug (ook met Ctrl+Z). <b>Tip</b> vertelt eerst of het spel nog op te lossen is. Daarna kun je de volgende zet laten zien.</li><li>Kan het spel niet meer worden opgelost, dan krijg je de vraag of je wilt terugdraaien naar een stand waarin het nog wel kan.</li>'+
+    '<li><b>Zet terug</b> draait de laatste zet terug (ook met Ctrl+Z). <b>Tip</b> vertelt eerst welke kaart als volgende naar de stapels rechtsboven moet. Daarna kun je de volgende zet laten zien.</li><li>Kan het spel niet meer worden opgelost, dan krijg je de vraag of je wilt terugdraaien naar een stand waarin het nog wel kan.</li>'+
     '<li>Je spel wordt onthouden, ook als je de browser sluit.</li></ul>'+
     '<label class="chk"><input type="checkbox" id="autoChk" '+(autoOn?'checked':'')+'> Azen automatisch naar de stapels zetten</label>'+
     '<p style="margin-top:16px;color:#555">Gespeeld: '+(st.played||0)+' &nbsp;·&nbsp; Gewonnen: '+(st.won||0)+'</p>',
@@ -852,18 +868,6 @@ function confetti(){
   requestAnimationFrame(frame);
 }
 
-/* ---------- Speeltijd-herinnering ---------- */
-var playSec=0,nextNag=600;
-setInterval(function(){
-  if(document.visibilityState!=='visible')return;
-  playSec++;
-  if(playSec>=nextNag&&!modalOpen){
-    var min=Math.round(nextNag/60);nextNag+=600;
-    openModal('<h2>Even pauze?</h2><p style="font-size:24px">Je zit al '+min+' minuten te spelen. Zou je je vrouw niet wat aandacht geven?</p>',
-      [{text:'Nog even doorspelen',primary:true}]);
-  }
-},1000);
-
 function toggleFull(){
   try{if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen();}catch(e){}
 }
@@ -906,7 +910,7 @@ if(resumed){render();say(won?'Welkom terug!':'Welkom terug! Je kunt verder met s
 else startGame(randomGame());
 
 // voor testen
-window.__fc={get S(){return S;},deal:deal,userMove:userMove,undo:undo,startGame:startGame,allMoves:allMoves,get busy(){return busy;},get moves(){return moves;},get hint(){return hint;},get won(){return won;},nag:function(){playSec=nextNag-1;},get workerOk(){return workerOk&&!!worker;}};
+window.__fc={get S(){return S;},deal:deal,userMove:userMove,undo:undo,startGame:startGame,allMoves:allMoves,get busy(){return busy;},get moves(){return moves;},get hint(){return hint;},get won(){return won;},get workerOk(){return workerOk&&!!worker;}};
 })();
 </script>
 </body>
