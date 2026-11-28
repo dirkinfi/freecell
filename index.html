@@ -440,9 +440,9 @@ function layout(){
   var hdr=document.getElementById('top').offsetHeight;
   var W=document.documentElement.clientWidth,H=window.innerHeight-hdr;
   var gap=Math.max(6,Math.min(22,W*0.013));
-  var cw=Math.min((W-9*gap)/8.25,(H-3*gap)/3.75/1.4,170);cw=Math.max(cw,44);
+  var cw=Math.min((W-9*gap)/8.5,(H-3*gap)/3.75/1.4,170);cw=Math.max(cw,44);
   var ch=cw*1.4;
-  L={gap:gap,cw:cw,ch:ch,ex:cw*0.25,top:gap*0.7,colTop:gap*0.7+ch+gap*1.3,W:9*gap+8.25*cw,H:Math.max(H,ch*3.5)};
+  L={gap:gap,cw:cw,ch:ch,ex:cw*0.5,top:gap*0.7,colTop:gap*0.7+ch+gap*1.3,W:9*gap+8.5*cw,H:Math.max(H,ch*3.5)};
   board.style.width=L.W+'px';
   var st=document.documentElement.style;
   st.setProperty('--cw',cw+'px');st.setProperty('--ch',ch+'px');
