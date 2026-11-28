@@ -278,9 +278,13 @@ function locOfCard(id){
   return {t:'found',s:suit(id)};
 }
 function locFromPoint(bx,by){
-  var i=Math.floor((bx-L.gap/2)/(L.cw+L.gap));
+  if(by<L.top+L.ch+(L.colTop-L.top-L.ch)/2){
+    if(bx<0||bx>L.W)return null;
+    if(bx>=xTop(4)-(L.gap+L.ex)/2)return {t:'found'};
+    return {t:'free',i:Math.max(0,Math.min(3,Math.floor((bx-L.gap/2)/(L.cw+L.gap))))};
+  }
+  var i=Math.floor((bx-L.ex/2-L.gap/2)/(L.cw+L.gap));
   if(i<0||i>7)return null;
-  if(by<L.top+L.ch+(L.colTop-L.top-L.ch)/2)return i<4?{t:'free',i:i}:{t:'found'};
   return {t:'col',i:i,idx:S.cols[i].length};
 }
 function targetOf(loc){
@@ -436,19 +440,21 @@ function layout(){
   var hdr=document.getElementById('top').offsetHeight;
   var W=document.documentElement.clientWidth,H=window.innerHeight-hdr;
   var gap=Math.max(6,Math.min(22,W*0.013));
-  var cw=Math.min((W-9*gap)/8,(H-3*gap)/3.75/1.4,170);cw=Math.max(cw,44);
+  var cw=Math.min((W-9*gap)/8.25,(H-3*gap)/3.75/1.4,170);cw=Math.max(cw,44);
   var ch=cw*1.4;
-  L={gap:gap,cw:cw,ch:ch,top:gap*0.7,colTop:gap*0.7+ch+gap*1.3,W:9*gap+8*cw,H:Math.max(H,ch*3.5)};
+  L={gap:gap,cw:cw,ch:ch,ex:cw*0.25,top:gap*0.7,colTop:gap*0.7+ch+gap*1.3,W:9*gap+8.25*cw,H:Math.max(H,ch*3.5)};
   board.style.width=L.W+'px';
   var st=document.documentElement.style;
   st.setProperty('--cw',cw+'px');st.setProperty('--ch',ch+'px');
   st.setProperty('--fs',(cw*0.25)+'px');st.setProperty('--fc',(cw*0.55)+'px');st.setProperty('--rad',(cw*0.08)+'px');
   for(var i=0;i<8;i++){
-    var a=slotEls[i<4?'f'+i:'s'+(i-4)];a.style.left=xOf(i)+'px';a.style.top=L.top+'px';
+    var a=slotEls[i<4?'f'+i:'s'+(i-4)];a.style.left=xTop(i)+'px';a.style.top=L.top+'px';
     var b=slotEls['c'+i];b.style.left=xOf(i)+'px';b.style.top=L.colTop+'px';
   }
 }
-function xOf(i){return L.gap+i*(L.cw+L.gap);}
+function xOf(i){return L.ex/2+L.gap+i*(L.cw+L.gap);}
+// bovenste rij: extra ruimte tussen de vrije vakken en de stapels
+function xTop(i){return L.gap+i*(L.cw+L.gap)+(i>=4?L.ex:0);}
 function isSel(c){
   if(!sel)return false;
   if(sel.t==='free')return S.free[sel.i]===c;
@@ -462,8 +468,8 @@ function render(){
     col.forEach(function(c,k){pos[c]={x:xOf(i),y:L.colTop+k*off,z:10+k};});
     if(n)maxB=Math.max(maxB,L.colTop+(n-1)*off+L.ch);
   });
-  S.free.forEach(function(c,i){if(c>=0)pos[c]={x:xOf(i),y:L.top,z:10};});
-  for(var s=0;s<4;s++)for(var r=1;r<=S.found[s];r++)pos[s*13+r-1]={x:xOf(4+s),y:L.top,z:10+r};
+  S.free.forEach(function(c,i){if(c>=0)pos[c]={x:xTop(i),y:L.top,z:10};});
+  for(var s=0;s<4;s++)for(var r=1;r<=S.found[s];r++)pos[s*13+r-1]={x:xTop(4+s),y:L.top,z:10+r};
   board.style.height=Math.max(L.H-4,maxB+L.gap)+'px';
   var hintCards={};if(hint)cardsAt(hint.src).forEach(function(c){hintCards[c]=1;});
   if(hint&&hint.dst.t==='col'){var hc=S.cols[hint.dst.i];if(hc.length)hintCards[hc[hc.length-1]]=1;}
