@@ -243,6 +243,8 @@ function runAuto(){
   var loc=findAuto();
   if(!loc){busy=false;render();checkEnd();save();return;}
   var fast=sortedEndgame();
+  // opruimen in het eindspel telt mee als zetten (azen niet)
+  if(fast&&rank(cardsAt(loc)[0])!==1)moves++;
   busy=true;applyMove(loc,{t:'found'});render();
   setTimeout(runAuto,fast?90:150);
 }
