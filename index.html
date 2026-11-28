@@ -723,13 +723,18 @@ function nextGoal(){
   if(k<0)return 'Dit spel is nog op te lossen.';
   var st=S;
   for(var i=k;i<solCache.moves.length;i++){
-    var m=solCache.moves[i];
+    var m=solCache.moves[i],ns=LIB.apply(st,m,autoOn);
     if(m.dst.t==='found'){
       var c=m.src.t==='col'?st.cols[m.src.i][st.cols[m.src.i].length-1]:st.free[m.src.i];
       var n=i-k;
       return 'Werk naar de '+name(c)+': die moet als volgende naar de stapel rechtsboven'+(n===0?' (dat kan nu meteen).':' (nog '+zetten(n)+' nodig).');
     }
-    st=LIB.apply(st,m,autoOn);
+    for(var su=0;su<4;su++)if(ns.found[su]>st.found[su]){
+      // een kaart (meestal een aas) gaat na deze zet vanzelf naar boven
+      var c2=su*13+st.found[su],n2=i-k+1;
+      return 'Werk naar de '+name(c2)+': die gaat als volgende vanzelf naar de stapel rechtsboven zodra hij vrij ligt (nog '+zetten(n2)+' nodig).';
+    }
+    st=ns;
   }
   return 'Dit spel is nog op te lossen.';
 }
