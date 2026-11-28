@@ -235,14 +235,16 @@ function findAuto(){
   var cand=[];
   S.free.forEach(function(c,i){if(c>=0)cand.push({loc:{t:'free',i:i},c:c});});
   S.cols.forEach(function(col,i){if(col.length)cand.push({loc:{t:'col',i:i,idx:col.length-1},c:col[col.length-1]});});
-  for(var k=0;k<cand.length;k++){var c=cand[k].c;if(rank(c)===1)return cand[k].loc;}
+  var sorted=autoOn&&sortedEndgame();
+  for(var k=0;k<cand.length;k++){var c=cand[k].c;if(rank(c)===1||(sorted&&S.found[suit(c)]===rank(c)-1))return cand[k].loc;}
   return null;
 }
 function runAuto(){
   var loc=findAuto();
   if(!loc){busy=false;render();checkEnd();save();return;}
+  var fast=sortedEndgame();
   busy=true;applyMove(loc,{t:'found'});render();
-  setTimeout(runAuto,150);
+  setTimeout(runAuto,fast?90:150);
 }
 function checkEnd(){
   if(S.found.every(function(f){return f===13;})){
@@ -505,6 +507,9 @@ function solverLib(){
       for(i=0;i<4;i++){c=st.free[i];if(c>=0&&rank(c)===1){st.free[i]=-1;st.found[suit(c)]=1;moved=true;}}
       for(i=0;i<8;i++){var col=st.cols[i];if(col.length){c=col[col.length-1];if(rank(c)===1){col.pop();st.found[suit(c)]=1;moved=true;}}}
     }
+    // eindspel: alles ligt op volgorde, dan ruimt het spel alles zelf op
+    for(i=0;i<8;i++){var cl=st.cols[i];for(var k=0;k<cl.length-1;k++)if(rank(cl[k])<rank(cl[k+1]))return;}
+    st.cols=[[],[],[],[],[],[],[],[]];st.free=[-1,-1,-1,-1];st.found=[13,13,13,13];
   }
   function longestTail(col){
     var k=col.length-1;
