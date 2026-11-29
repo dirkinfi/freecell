@@ -87,7 +87,7 @@ header .info b{font-size:21px}
 .card .mid.ace{font-size:calc(var(--fc)*1.25)}
 #overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:5000;padding:16px}
 #overlay.show{display:flex}
-.modal{background:#fffdf6;color:#1b2a24;border-radius:16px;max-width:640px;width:100%;padding:26px 28px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:20px;line-height:1.45;max-height:90vh;overflow:auto}
+.modal{-webkit-user-select:text;user-select:text;background:#fffdf6;color:#1b2a24;border-radius:16px;max-width:640px;width:100%;padding:26px 28px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:20px;line-height:1.45;max-height:90vh;overflow:auto}
 .modal h2{margin:0 0 12px;font-size:28px}
 .modal ul{padding-left:22px;margin:8px 0}
 .modal li{margin:6px 0}
@@ -659,6 +659,8 @@ function bgCheck(){
   });
 }
 function zetten(n){return n===1?'1 zet':n+' zetten';}
+var tipCount=0,shownCount=0,unsolvCount=0,unsolvKey=null,shownKey=null;
+function countUnsolv(k){if(unsolvKey!==k){unsolvKey=k;unsolvCount++;save();}}
 function findRollback(fromTip,proven){
   var keyNow=LIB.key(S);
   if(!fromTip&&offeredKey===keyNow)return;
@@ -666,14 +668,14 @@ function findRollback(fromTip,proven){
   for(var k=undoStack.length-1;k>=0&&states.length<80;k--){try{states.push(JSON.parse(undoStack[k]).S);}catch(e){}}
   var newGame={label:'Nieuw spel',fn:function(){startGame(randomGame());}};
   if(!states.length){
-    offeredKey=keyNow;
+    offeredKey=keyNow;countUnsolv(keyNow);
     say(proven?'Dit spel is niet op te lossen. Begin een nieuw spel.':'Ik kan voor dit spel geen oplossing vinden. Begin eventueel een nieuw spel.',true,true,newGame);
     return;
   }
   if(fromTip)say('Even zoeken naar een eerdere stand waarin het nog wel kan…',false,true);
   runJob({type:'rollback',states:states,auto:autoOn,maxNodes:150000,maxMs:2500,totalMs:25000},function(r){
     if(LIB.key(S)!==keyNow)return;
-    offeredKey=keyNow;
+    offeredKey=keyNow;countUnsolv(keyNow);
     if(r.index<0){
       say(proven?'Vanaf hier is het spel niet meer op te lossen, en ik vind geen eerdere stand die nog wel kan.':'Ik kan vanaf hier geen oplossing vinden.',true,true,newGame);
       return;
@@ -715,6 +717,7 @@ function scoreMove(m){
 }
 function clearHint(){if(hint){hint=null;clearTimeout(hintTimer);}}
 function showMove(m){
+  var sk=LIB.key(S);if(shownKey!==sk){shownKey=sk;shownCount++;save();}
   hint=m;render();
   var c=cardsAt(m.src),d=m.dst,where;
   if(d.t==='found')where='naar de stapel rechtsboven';
@@ -749,7 +752,7 @@ function nextGoal(){
 function offerNext(m){
   var kNow=LIB.key(S);
   if(tipKey===kNow){showMove(m);return;}
-  tipKey=kNow;
+  tipKey=kNow;tipCount++;save();
   say(nextGoal(),false,true,{label:'Toon volgende zet',fn:function(){
     var k=cachedStep();showMove(k>=0?solCache.moves[k]:m);}});
 }
@@ -774,10 +777,10 @@ function say(msg,warn,sticky,action){
   clearTimeout(statusTimer);if(msg&&!sticky)statusTimer=setTimeout(function(){el.textContent='';el.classList.remove('warn');},6000);
 }
 function save(){
-  try{localStorage.setItem('freecell_spel',JSON.stringify({game:game,S:S,moves:moves,undo:undoStack.slice(-200),counted:counted,won:won,auto:autoOn}));}catch(e){}
+  try{localStorage.setItem('freecell_spel',JSON.stringify({game:game,S:S,moves:moves,undo:undoStack.slice(-200),counted:counted,won:won,auto:autoOn,tips:tipCount,shown:shownCount,unsolv:unsolvCount}));}catch(e){}
 }
 function load(){
-  try{var d=JSON.parse(localStorage.getItem('freecell_spel'));if(d&&d.S&&d.S.cols){game=d.game;S=d.S;moves=d.moves||0;undoStack=d.undo||[];counted=!!d.counted;won=!!d.won;autoOn=d.auto!==false;return true;}}catch(e){}
+  try{var d=JSON.parse(localStorage.getItem('freecell_spel'));if(d&&d.S&&d.S.cols){game=d.game;S=d.S;moves=d.moves||0;undoStack=d.undo||[];counted=!!d.counted;won=!!d.won;autoOn=d.auto!==false;tipCount=d.tips||0;shownCount=d.shown||0;unsolvCount=d.unsolv||0;return true;}}catch(e){}
   return false;
 }
 function getStats(){try{return JSON.parse(localStorage.getItem('freecell_stats'))||{played:0,won:0};}catch(e){return {played:0,won:0};}}
@@ -799,7 +802,7 @@ function confirmLeave(fn){
   }else fn();
 }
 function startGame(n){
-  game=n;S=deal(n);moves=0;undoStack=[];counted=false;won=false;sel=null;clearHint();solCache=null;offeredKey=null;rollbackDismissed=false;
+  game=n;S=deal(n);moves=0;undoStack=[];counted=false;won=false;sel=null;clearHint();solCache=null;offeredKey=null;rollbackDismissed=false;tipCount=0;shownCount=0;unsolvCount=0;unsolvKey=null;shownKey=null;tipKey=null;
   say('Spel '+n+'. Veel plezier!');render();save();
   setTimeout(function(){if(!busy)runAuto();},450);
 }
@@ -847,8 +850,35 @@ function showHelp(){
 function showWin(){
   var st=getStats();
   confetti();
-  openModal('<h2 style="font-size:40px;color:#c3132a;text-align:center;margin-bottom:16px">Gefeliciteerd, Joep!!!</h2><p style="font-size:24px">Je hebt spel '+game+' gewonnen in '+moves+' zetten.</p><p>Totaal gewonnen: '+(st.won||0)+' van de '+(st.played||0)+' spellen.</p>',
-    [{text:'Sluiten'},{text:'Nieuw spel',primary:true,fn:function(){startGame(randomGame());}}]);
+  var lines=['Gefeliciteerd, Joep!!!',
+    'Spel '+game+' gewonnen in '+moves+' zetten.',
+    'Tips gevraagd: '+tipCount,
+    'Zetten voorgezegd: '+shownCount,
+    'Keer niet meer op te lossen: '+unsolvCount,
+    'Totaal gewonnen: '+(st.won||0)+' van de '+(st.played||0)+' spellen.'];
+  var txt=lines.join('\n');
+  openModal('<h2 style="font-size:40px;color:#c3132a;text-align:center;margin-bottom:16px">'+lines[0]+'</h2>'+
+    '<p style="font-size:24px;margin:0 0 10px">'+lines[1]+'</p>'+
+    '<table style="font-size:21px;border-collapse:collapse;margin:6px 0 10px">'+
+    '<tr><td style="padding:3px 18px 3px 0">Tips gevraagd</td><td style="font-weight:700">'+tipCount+'</td></tr>'+
+    '<tr><td style="padding:3px 18px 3px 0">Zetten voorgezegd</td><td style="font-weight:700">'+shownCount+'</td></tr>'+
+    '<tr><td style="padding:3px 18px 3px 0">Keer niet meer op te lossen</td><td style="font-weight:700">'+unsolvCount+'</td></tr></table>'+
+    '<p>'+lines[5]+'</p>',
+    [{text:'Kopieer tekst',keep:true,fn:function(){copyText(txt);}},{text:'Sluiten'},{text:'Nieuw spel',primary:true,fn:function(){startGame(randomGame());}}]);
+}
+function copyText(txt){
+  function done(ok){
+    var b=[].slice.call(document.querySelectorAll('#modal .btns button')).filter(function(x){return /Kopieer|Gekopieerd|lukte/.test(x.textContent);})[0];
+    if(b){b.textContent=ok?'Gekopieerd!':'Kopiëren lukte niet, selecteer de tekst';setTimeout(function(){b.textContent='Kopieer tekst';},2500);}
+  }
+  function fallback(){
+    var ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);
+    var ok=false;try{ok=document.execCommand('copy');}catch(e){}
+    ta.remove();done(ok);
+  }
+  try{if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(function(){done(true);},fallback);return;}}catch(e){}
+  fallback();
 }
 function confetti(){
   var cv=document.createElement('canvas');
@@ -928,7 +958,7 @@ if(resumed){render();say(won?'Welkom terug!':'Welkom terug! Je kunt verder met s
 else startGame(randomGame());
 
 // voor testen
-window.__fc={get S(){return S;},deal:deal,userMove:userMove,undo:undo,startGame:startGame,allMoves:allMoves,get busy(){return busy;},get moves(){return moves;},get hint(){return hint;},get won(){return won;},get workerOk(){return workerOk&&!!worker;}};
+window.__fc={get S(){return S;},deal:deal,userMove:userMove,undo:undo,startGame:startGame,allMoves:allMoves,get busy(){return busy;},get moves(){return moves;},get hint(){return hint;},get won(){return won;},get counts(){return [tipCount,shownCount,unsolvCount];},get workerOk(){return workerOk&&!!worker;}};
 })();
 </script>
 </body>
