@@ -496,8 +496,10 @@ function render(){
   }
   document.getElementById('iGame').textContent=game;
   document.getElementById('iMoves').textContent=moves;
-  var mx=maxMovable(false),mxe=maxMovable(true);
-  document.getElementById('iMax').textContent=emptyCols()?mx+' ('+mxe+' naar lege rij)':mx;
+  // een rijtje is nooit langer dan 13 kaarten (heer t/m aas)
+  var mx=Math.min(13,maxMovable(false)),mxe=Math.min(13,maxMovable(true));
+  document.getElementById('iMax').textContent=(emptyCols()&&mxe<mx)?mx+' ('+mxe+' naar lege rij)':mx;
+  document.getElementById('bMax').style.visibility=(won||S.found.every(function(f){return f===13;}))?'hidden':'visible';
   document.getElementById('bUndo').disabled=!undoStack.length;
 }
 
@@ -949,6 +951,7 @@ function showMaxInfo(){
   h+='<p><b>Waarom?</b> Eigenlijk verplaats je de kaarten één voor één. Elk leeg vrij vak kan tijdelijk één kaart vasthouden, '+
     'en de laatste kaart gaat direct naar de plek waar het rijtje heen moet. Daarom: vrije vakken + 1.</p>'+
     '<p>Een lege rij kan tijdelijk een heel rijtje vasthouden. Daarmee kun je twee keer zoveel kaarten verplaatsen. Elke lege rij verdubbelt het aantal dus.</p>'+
+    (maxMovable(false)>13?'<p><b>Let op:</b> een rijtje op volgorde is nooit langer dan 13 kaarten (van heer tot en met aas). Uitkomsten boven de 13 betekenen dus gewoon: je mag elk rijtje in één keer verplaatsen.</p>':'')+
     '<p style="color:#555">Voorbeeld: 2 vrije vakken en 1 lege rij geeft (2 + 1) × 2 = 6 kaarten. Met 2 lege rijen wordt dat (2 + 1) × 2 × 2 = 12.</p>';
   openModal(h,[{text:'Begrepen',primary:true}]);
 }
