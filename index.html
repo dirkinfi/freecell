@@ -40,6 +40,11 @@ button.primary:hover{background:#ffe27d}
 header .info{margin-left:auto;font-size:19px;display:flex;gap:20px;align-items:center;white-space:nowrap}
 header .info b{font-size:21px}
 @media (max-width:1250px){header{gap:6px;padding:7px 10px}header .title{font-size:20px;margin-right:4px}button{font-size:16px;padding:8px 11px}header .info{font-size:16px;gap:12px}header .info b{font-size:18px}}
+button.maxbtn{font-size:17px;padding:6px 12px;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35)}
+button.maxbtn:hover{background:rgba(255,255,255,.25)}
+button.maxbtn b{color:#ffd54a;font-size:19px}
+#statusRow{display:flex;align-items:center;gap:10px;padding:4px 14px 4px 14px}
+#statusRow #status{flex:1}
 #status{min-height:36px;padding:6px 16px;font-size:19px;text-align:center;transition:background .2s}
 #status.warn{background:#ffe27d;color:#3a2a00;font-weight:600}
 #board{position:relative;margin:0 auto;touch-action:manipulation}
@@ -110,7 +115,7 @@ header .info b{font-size:21px}
     <button id="bFull" title="Volledig scherm aan of uit">Volledig scherm</button>
     <span class="info"><span>Spel <b id="iGame">1</b></span><span>Zetten: <b id="iMoves">0</b></span></span>
   </header>
-  <div id="status"></div>
+  <div id="statusRow"><button id="bMax" class="maxbtn" title="Hoeveel kaarten mag ik tegelijk slepen? Klik voor de uitleg.">Slepen: max <b id="iMax">5</b></button><div id="status"></div></div>
 </div>
 <div id="board"></div>
 <div id="overlay"><div class="modal" id="modal"></div></div>
@@ -491,6 +496,8 @@ function render(){
   }
   document.getElementById('iGame').textContent=game;
   document.getElementById('iMoves').textContent=moves;
+  var mx=maxMovable(false),mxe=maxMovable(true);
+  document.getElementById('iMax').textContent=emptyCols()?mx+' ('+mxe+' naar lege rij)':mx;
   document.getElementById('bUndo').disabled=!undoStack.length;
 }
 
@@ -927,6 +934,24 @@ document.getElementById('bRestart').onclick=restart;
 document.getElementById('bNum').onclick=chooseNumber;
 document.getElementById('bHint').onclick=showHint;
 document.getElementById('bHelp').onclick=showHelp;
+document.getElementById('bMax').onclick=showMaxInfo;
+function showMaxInfo(){
+  var f=emptyFree(),e=emptyCols(),mx=maxMovable(false),mxe=maxMovable(true);
+  function x2(n){return Array(n+1).join(' × 2');}
+  var h='<h2>Hoeveel kaarten mag ik slepen?</h2>'+
+    '<p>Nu heb je <b>'+f+'</b> '+(f===1?'leeg vrij vak':'lege vrije vakken')+' en <b>'+e+'</b> '+(e===1?'lege rij':'lege rijen')+'.</p>'+
+    '<p style="font-size:22px;background:#f3ead0;border-radius:10px;padding:10px 14px">'+
+    '<b>Naar een rij met kaarten:</b><br>(vrije vakken + 1) × 2 voor elke lege rij<br>'+
+    '= ('+f+' + 1)'+x2(e)+' = <b>'+mx+' '+(mx===1?'kaart':'kaarten')+'</b></p>';
+  if(e)h+='<p style="font-size:22px;background:#f3ead0;border-radius:10px;padding:10px 14px">'+
+    '<b>Naar een lege rij:</b><br>die lege rij telt dan zelf niet mee<br>'+
+    '= ('+f+' + 1)'+x2(e-1)+' = <b>'+mxe+' '+(mxe===1?'kaart':'kaarten')+'</b></p>';
+  h+='<p><b>Waarom?</b> Eigenlijk verplaats je de kaarten één voor één. Elk leeg vrij vak kan tijdelijk één kaart vasthouden, '+
+    'en de laatste kaart gaat direct naar de plek waar het rijtje heen moet. Daarom: vrije vakken + 1.</p>'+
+    '<p>Een lege rij kan tijdelijk een heel rijtje vasthouden. Daarmee kun je twee keer zoveel kaarten verplaatsen. Elke lege rij verdubbelt het aantal dus.</p>'+
+    '<p style="color:#555">Voorbeeld: 2 vrije vakken en 1 lege rij geeft (2 + 1) × 2 = 6 kaarten. Met 2 lege rijen wordt dat (2 + 1) × 2 × 2 = 12.</p>';
+  openModal(h,[{text:'Begrepen',primary:true}]);
+}
 document.getElementById('bFull').onclick=toggleFull;
 document.getElementById('overlay').addEventListener('pointerdown',function(e){if(e.target.id==='overlay'&&!won)closeModal();});
 document.addEventListener('keydown',function(e){
