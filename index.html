@@ -110,11 +110,8 @@ button.maxbtn b{color:#ffd54a;font-size:19px}
     <span class="title">FreeCell</span>
     <button id="bNew" class="primary" title="Nieuw spel (F2)">Nieuw spel</button>
     <button id="bUndo" title="Laatste zet terugdraaien (Ctrl+Z)">&#8630; Zet terug</button>
-    <button id="bRestart" title="Dit spel opnieuw beginnen">Opnieuw beginnen</button>
     <button id="bNum" title="Een spel kiezen met een nummer">Spelnummer</button>
     <button id="bHint" title="Laat een mogelijke zet zien (T)">Tip</button>
-    <button id="bHelp">Uitleg</button>
-    <button id="bFull" title="Volledig scherm aan of uit">Volledig scherm</button>
     <span class="info"><span>Spel <b id="iGame">1</b> <span id="iStars" class="stars"></span></span><span>Zetten: <b id="iMoves">0</b></span></span>
   </header>
   <div id="statusRow"><button id="bMax" class="maxbtn" title="Hoeveel kaarten mag ik tegelijk slepen? Klik voor de uitleg.">Slepen: max <b id="iMax">5</b></button><div id="status"></div></div>
@@ -595,7 +592,8 @@ function solverLib(){
   function Heap(){this.a=[];}
   Heap.prototype.push=function(x){var a=this.a;a.push(x);var i=a.length-1;while(i>0){var p=(i-1)>>1;if(a[p].f<=x.f)break;a[i]=a[p];i=p;}a[i]=x;};
   Heap.prototype.pop=function(){var a=this.a,top=a[0],x=a.pop();if(a.length){var i=0,n=a.length;for(;;){var l=2*i+1,r=l+1,m=i;var mf=x.f;if(l<n&&a[l].f<mf){m=l;mf=a[l].f;}if(r<n&&a[r].f<mf)m=r;if(m===i)break;a[i]=a[m];i=m;}a[i]=x;}return top;};
-  function solve(st,auto,maxNodes,maxMs){
+  function solve(st,auto,maxNodes,maxMs,w){
+    if(!w)w=0.5;
     var t0=Date.now(),start=clone(st);
     if(done(start))return {status:'solved',moves:[],keys:[]};
     var seen=new Set(),heap=new Heap(),count=0;
@@ -614,7 +612,7 @@ function solverLib(){
           path.reverse();keys.reverse();
           return {status:'solved',moves:path,keys:keys,nodes:count};
         }
-        nn.f=h(ns)+0.5*nn.g;heap.push(nn);
+        nn.f=h(ns)+w*nn.g;heap.push(nn);
       }
     }
     return {status:'unsolvable',nodes:count};
@@ -626,7 +624,7 @@ function solverLib(){
 var LIB=solverLib();
 var solverSrc='var LIB=('+solverLib.toString()+')();'+
  'self.onmessage=function(e){var d=e.data,out;'+
- 'if(d.type==="solve"){out=LIB.solve(d.st,d.auto,d.maxNodes,d.maxMs);}'+
+ 'if(d.type==="solve"){out=LIB.solve(d.st,d.auto,d.maxNodes,d.maxMs,d.w);}'+
  'else{out={index:-1};var t0=Date.now();for(var k=0;k<d.states.length;k++){if(Date.now()-t0>d.totalMs)break;'+
  'var r=LIB.solve(d.states[k],d.auto,d.maxNodes,d.maxMs);if(r.status==="solved"){out={index:k,res:r};break;}}}'+
  'out.id=d.id;self.postMessage(out);};';
@@ -895,14 +893,42 @@ function showWin(){
     'Keer niet meer op te lossen: '+unsolvCount,
     'Totaal gewonnen: '+(st.won||0)+' van de '+(st.played||0)+' spellen.'];
   var txt=lines.join('\n');
+  bestSolution(game,function(n){
+    var el=document.getElementById('bestLen');if(!el)return;
+    el.textContent=n?n+' zetten':'niet gevonden';
+    lines.splice(2,0,'Kortste oplossing die de computer vond: '+(n?n+' zetten':'niet gevonden'));txt=lines.join('\n');
+  });
   openModal('<h2 style="font-size:40px;color:#c3132a;text-align:center;margin-bottom:16px">'+lines[0]+'</h2>'+
     '<p style="font-size:24px;margin:0 0 10px">'+lines[1]+'</p>'+
     '<table style="font-size:21px;border-collapse:collapse;margin:6px 0 10px">'+
+    '<tr><td style="padding:3px 18px 3px 0">Kortste oplossing die de computer vond</td><td style="font-weight:700" id="bestLen">even rekenen…</td></tr>'+
     '<tr><td style="padding:3px 18px 3px 0">Tips gevraagd</td><td style="font-weight:700">'+tipCount+'</td></tr>'+
     '<tr><td style="padding:3px 18px 3px 0">Zetten voorgezegd</td><td style="font-weight:700">'+shownCount+'</td></tr>'+
     '<tr><td style="padding:3px 18px 3px 0">Keer niet meer op te lossen</td><td style="font-weight:700">'+unsolvCount+'</td></tr></table>'+
     '<p>'+lines[5]+'</p>',
     [{text:'Kopieer tekst',keep:true,fn:function(){copyText(txt);}},{text:'Sluiten'},{text:'Nieuw spel',primary:true,fn:function(){startGame(randomGame());}}]);
+}
+// Zoekt een zo kort mogelijke oplossing vanaf het begin van het spel, geteld zoals de teller telt
+// (azen tellen niet mee, het automatisch opruimen aan het eind wel).
+function bestSolution(n,cb){
+  var st0=deal(n);LIB.autoAces(st0);
+  function count(ms){
+    var st=st0,c=0;
+    for(var i=0;i<ms.length;i++){
+      var m=ms[i],exp=-1;
+      if(m.dst.t==='found')exp=m.src.t==='col'?st.cols[m.src.i][st.cols[m.src.i].length-1]:st.free[m.src.i];
+      var before=st.found.slice();st=LIB.apply(st,m,true);c++;
+      for(var su=0;su<4;su++)for(var r=before[su]+1;r<=st.found[su];r++)if(r>1&&su*13+r-1!==exp)c++;
+    }
+    return c;
+  }
+  var ws=[0.5,1,1.5],best=0,left=ws.length,wk;
+  function got(r){if(r.status==='solved'){var c=count(r.moves);if(!best||c<best)best=c;}if(--left===0){if(wk)wk.terminate();cb(best);}}
+  try{
+    wk=new Worker(URL.createObjectURL(new Blob([solverSrc],{type:'text/javascript'})));
+    wk.onmessage=function(e){got(e.data);};
+    ws.forEach(function(w,i){wk.postMessage({type:'solve',id:i,st:st0,auto:true,maxNodes:400000,maxMs:6000,w:w});});
+  }catch(e){wk=null;setTimeout(function(){ws.forEach(function(w){got(LIB.solve(st0,true,200000,1500,w));});},50);}
 }
 function copyText(txt){
   function done(ok){
@@ -961,10 +987,10 @@ function toggleFull(){
 /* ---------- Knoppen en toetsen ---------- */
 document.getElementById('bNew').onclick=newGame;
 document.getElementById('bUndo').onclick=undo;
-document.getElementById('bRestart').onclick=restart;
+
 document.getElementById('bNum').onclick=chooseNumber;
 document.getElementById('bHint').onclick=showHint;
-document.getElementById('bHelp').onclick=showHelp;
+
 document.getElementById('bMax').onclick=showMaxInfo;
 function showMaxInfo(){
   var f=emptyFree(),e=emptyCols(),mx=maxMovable(false),mxe=maxMovable(true);
@@ -984,7 +1010,7 @@ function showMaxInfo(){
     '<p style="color:#555">Voorbeeld: 2 vrije vakken en 1 lege rij geeft (2 + 1) × 2 = 6 kaarten. Met 2 lege rijen wordt dat (2 + 1) × 2 × 2 = 12.</p>';
   openModal(h,[{text:'Begrepen',primary:true}]);
 }
-document.getElementById('bFull').onclick=toggleFull;
+
 document.getElementById('overlay').addEventListener('pointerdown',function(e){if(e.target.id==='overlay'&&!won)closeModal();});
 document.addEventListener('keydown',function(e){
   if(modalOpen){if(e.key==='Escape')closeModal();return;}
@@ -1001,7 +1027,6 @@ document.addEventListener('fullscreenchange',function(){setTimeout(function(){la
 (function(){
   var standalone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
   var fsOk=document.fullscreenEnabled&&document.documentElement.requestFullscreen;
-  if(standalone||!fsOk)document.getElementById('bFull').style.display='none';
   if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
     window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
   }
