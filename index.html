@@ -897,6 +897,17 @@ function showWin(){
     var el=document.getElementById('bestLen');if(!el)return;
     el.textContent=n?n+' zetten':'niet gevonden';
     lines.splice(2,0,'Kortste oplossing die de computer vond: '+(n?n+' zetten':'niet gevonden'));txt=lines.join('\n');
+    var more=n&&moves>n,helped=tipCount>0||shownCount>0;
+    if(more||helped){
+      var g=game,bb=document.querySelector('#modal .btns'),nb=document.createElement('button');
+      nb.textContent='Opnieuw proberen';nb.title='Speel spel '+g+' nog een keer en probeer het in minder zetten';
+      nb.onclick=function(){closeModal();startGame(g);};
+      bb.insertBefore(nb,bb.lastChild);
+      var hint=document.createElement('p');hint.style.cssText='margin:4px 0 0;color:#555';
+      var why=[];if(more)why.push('het kan in '+(moves-n)+' zetten minder');if(helped)why.push('het kan ook zonder hulp');
+      hint.textContent=why.join(', en ').replace(/^h/,'H')+'. Zin om het nog eens te proberen?';
+      bb.parentNode.insertBefore(hint,bb);
+    }
   });
   openModal('<h2 style="font-size:40px;color:#c3132a;text-align:center;margin-bottom:16px">'+lines[0]+'</h2>'+
     '<p style="font-size:24px;margin:0 0 10px">'+lines[1]+'</p>'+
