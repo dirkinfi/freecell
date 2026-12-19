@@ -40,6 +40,8 @@ button.primary:hover{background:#ffe27d}
 header .info{margin-left:auto;font-size:19px;display:flex;gap:20px;align-items:center;white-space:nowrap}
 header .info b{font-size:21px}
 @media (max-width:1250px){header{gap:6px;padding:7px 10px}header .title{font-size:20px;margin-right:4px}button{font-size:16px;padding:8px 11px}header .info{font-size:16px;gap:12px}header .info b{font-size:18px}}
+.stars{font-size:15px;letter-spacing:1px;color:rgba(255,213,74,.75);margin-left:4px;cursor:help}
+.stars .off{color:rgba(255,255,255,.22)}
 button.maxbtn{font-size:17px;padding:6px 12px;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35)}
 button.maxbtn:hover{background:rgba(255,255,255,.25)}
 button.maxbtn b{color:#ffd54a;font-size:19px}
@@ -113,7 +115,7 @@ button.maxbtn b{color:#ffd54a;font-size:19px}
     <button id="bHint" title="Laat een mogelijke zet zien (T)">Tip</button>
     <button id="bHelp">Uitleg</button>
     <button id="bFull" title="Volledig scherm aan of uit">Volledig scherm</button>
-    <span class="info"><span>Spel <b id="iGame">1</b></span><span>Zetten: <b id="iMoves">0</b></span></span>
+    <span class="info"><span>Spel <b id="iGame">1</b> <span id="iStars" class="stars"></span></span><span>Zetten: <b id="iMoves">0</b></span></span>
   </header>
   <div id="statusRow"><button id="bMax" class="maxbtn" title="Hoeveel kaarten mag ik tegelijk slepen? Klik voor de uitleg.">Slepen: max <b id="iMax">5</b></button><div id="status"></div></div>
 </div>
@@ -617,7 +619,7 @@ function solverLib(){
     }
     return {status:'unsolvable',nodes:count};
   }
-  return {solve:solve,key:key,moves:moves,apply:apply};
+  return {solve:solve,key:key,moves:moves,apply:apply,autoAces:autoAces};
 }
 
 /* ---------- Oplosser (rekent op de achtergrond) ---------- */
@@ -709,6 +711,33 @@ function undoN(n){
   say('Teruggedraaid. Vanaf hier is het spel op te lossen. Klik op Tip als je hulp wilt.');
   render();save();
 }
+
+/* ---------- Moeilijkheid (1-5 sterren) ---------- */
+// Maat: hoeveel standen de oplosser moet bekijken om het spel op te lossen.
+// Grenzen gekozen op 400 spellen, zodat elke sterklasse ongeveer even vaak voorkomt.
+var diffCache={},diffWorker=null;
+function starsFor(nodes,status){
+  if(status!=='solved')return 5;
+  return nodes<=250?1:nodes<=500?2:nodes<=1100?3:nodes<=3500?4:5;
+}
+var STAR_TXT=['','heel makkelijk','makkelijk','gemiddeld','moeilijk','heel moeilijk'];
+function showStars(){
+  var el=document.getElementById('iStars'),d=diffCache[game];
+  if(!d){el.innerHTML='';el.title='';return;}
+  var h='';for(var i=1;i<=5;i++)h+=i<=d?'\u2605':'<span class="off">\u2605</span>';
+  el.innerHTML=h;el.title='Moeilijkheid: '+d+' van 5 ('+STAR_TXT[d]+')';
+}
+function rateGame(n){
+  if(diffCache[n]){showStars();return;}
+  var st=deal(n);LIB.autoAces(st);
+  var done=function(r){diffCache[n]=starsFor(r.nodes||0,r.status);try{localStorage.setItem('freecell_diff',JSON.stringify(diffCache));}catch(e){}if(n===game)showStars();};
+  try{
+    if(!diffWorker){diffWorker=new Worker(URL.createObjectURL(new Blob([solverSrc],{type:'text/javascript'})));}
+    diffWorker.onmessage=function(e){done(e.data);};
+    diffWorker.postMessage({type:'solve',id:-n,st:st,auto:true,maxNodes:300000,maxMs:6000});
+  }catch(e){setTimeout(function(){done(LIB.solve(st,true,300000,1500));},50);}
+}
+try{diffCache=JSON.parse(localStorage.getItem('freecell_diff'))||{};}catch(e){diffCache={};}
 
 /* ---------- Tip ---------- */
 function scoreMove(m){
@@ -812,7 +841,7 @@ function confirmLeave(fn){
 }
 function startGame(n){
   game=n;S=deal(n);moves=0;undoStack=[];counted=false;won=false;sel=null;clearHint();solCache=null;offeredKey=null;rollbackDismissed=false;tipCount=0;shownCount=0;unsolvCount=0;unsolvKey=null;shownKey=null;tipKey=null;
-  say('Spel '+n+'. Veel plezier!');render();save();
+  say('Spel '+n+'. Veel plezier!');render();save();showStars();rateGame(n);
   setTimeout(function(){if(!busy)runAuto();},450);
 }
 var UNSOLVABLE=[11982,146692,186216,455889,495505,512118,517776,781948];
@@ -982,7 +1011,7 @@ document.addEventListener('fullscreenchange',function(){setTimeout(function(){la
 makeSlots();
 var resumed=load();
 layout();
-if(resumed){render();say(won?'Welkom terug!':'Welkom terug! Je kunt verder met spel '+game+'.');if(!won)checkEnd();}
+if(resumed){render();say(won?'Welkom terug!':'Welkom terug! Je kunt verder met spel '+game+'.');if(!won)checkEnd();rateGame(game);}
 else startGame(randomGame());
 
 // voor testen
