@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>FreeCell</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
   --cw:120px; --ch:168px; --fs:30px; --fc:66px; --rad:10px;
 }
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
+html,body{margin:0;min-height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{
   background:#1c5642;
   background:radial-gradient(ellipse at 50% 30%,#2b7a5e 0%,#1d5a45 55%,#123b2e 100%) fixed;
@@ -1037,6 +1037,13 @@ var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeou
 document.addEventListener('fullscreenchange',function(){setTimeout(function(){layout();render();},100);});
 
 /* ---------- iPad / beginscherm ---------- */
+// Voorkom per ongeluk inzoomen op iPad (dubbeltikken en knijpen)
+(function(){
+  var last=0;
+  document.addEventListener('touchend',function(e){var t=Date.now();if(t-last<350&&!e.target.closest('input,textarea,button'))e.preventDefault();last=t;},{passive:false});
+  ['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();},{passive:false});});
+  document.addEventListener('dblclick',function(e){e.preventDefault();},{passive:false});
+})();
 (function(){
   var standalone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
   var fsOk=document.fullscreenEnabled&&document.documentElement.requestFullscreen;
