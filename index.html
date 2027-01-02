@@ -17,7 +17,7 @@
   --red:#c3132a; --black:#151a24; --cardbg:#fffdf6; --gold:#f3e3b3;
   --cw:120px; --ch:168px; --fs:30px; --fc:66px; --rad:10px;
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:manipulation}
 html,body{margin:0;min-height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{
   background:#1c5642;
@@ -108,7 +108,7 @@ button.maxbtn b{color:#ffd54a;font-size:19px}
 <body>
 <div id="top">
   <header>
-    <span class="title">FreeCell</span>
+    <span class="title">FreeCell <small style="font-size:11px;font-weight:400;opacity:.45">v17</small></span>
     <button id="bNew" class="primary" title="Nieuw spel (F2)">Nieuw spel</button>
     <button id="bUndo" title="Laatste zet terugdraaien (Ctrl+Z)">&#8630; Zet terug</button>
     <button id="bNum" title="Een spel kiezen met een nummer">Spelnummer</button>
